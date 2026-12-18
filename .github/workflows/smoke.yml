@@ -59,17 +59,9 @@ jobs:
           gradle -q :app:assembleRelease
           cp app/build/outputs/apk/release/*.apk "$RUNNER_TEMP/demo.apk"
           git checkout -q app/src/main/java
+      - run: mkdir -p shots
       - name: Upgrade check (Android 11)
-        uses: reactivecircus/android-emulator-runner@v2
-        with:
-          api-level: 30
-          arch: x86_64
-          target: default
-          profile: pixel_3a
-          disable-animations: true
-          script: python3 ci/smoke.py shots upgrade "$RUNNER_TEMP/old.apk" "$RUNNER_TEMP/new.apk"
-      - name: Screens check in Uzbek (Android 11)
-        if: always()
+        timeout-minutes: 15
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 30
@@ -78,13 +70,26 @@ jobs:
           profile: pixel_3a
           disable-animations: true
           script: |
-            adb root && sleep 3 && adb wait-for-device && adb shell "setprop persist.sys.locale uz-UZ; stop; start" && sleep 40 && python3 ci/smoke.py shots screens "$RUNNER_TEMP/demo.apk"
+            bash ci/run.sh upgrade "$RUNNER_TEMP/old.apk" "$RUNNER_TEMP/new.apk"
+      - name: Screens check in Uzbek (Android 11)
+        if: always()
+        timeout-minutes: 20
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 30
+          arch: x86_64
+          target: default
+          profile: pixel_3a
+          disable-animations: true
+          script: |
+            adb root && sleep 3 && adb wait-for-device && adb shell "setprop persist.sys.locale uz-UZ; stop; start" && sleep 40
+            bash ci/run.sh screens "$RUNNER_TEMP/demo.apk"
       - name: Keep screenshots and generated database in the branch
         if: always()
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          rm -rf ci/shots && mkdir -p ci/shots && cp shots/*.png ci/shots/ 2>/dev/null || true
+          rm -rf ci/shots && mkdir -p ci/shots && cp shots/* ci/shots/ 2>/dev/null || true
           pip install -q pillow && python3 -c "
           import glob
           from PIL import Image
