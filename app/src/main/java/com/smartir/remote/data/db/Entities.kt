@@ -3,8 +3,12 @@ package com.smartir.remote.data.db
 import androidx.room.Entity
 import androidx.room.PrimaryKey
 import com.smartir.remote.data.AppJson
+import com.smartir.remote.data.model.IrProfile
+import com.smartir.remote.data.repo.ProfileBundle
+import com.smartir.remote.ir.IrProtocol
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.encodeToString
+import kotlinx.serialization.builtins.MapSerializer
+import kotlinx.serialization.builtins.serializer
 
 @Entity(tableName = "profiles")
 data class ProfileEntity(
@@ -21,6 +25,24 @@ data class ProfileEntity(
     val license: String,
     val notes: String,
     val isUser: Boolean,
+) {
+    /** Null when the row was written by a newer version or is damaged. */
+    fun toModel(): IrProfile? = runCatching {
+        IrProfile(
+            id = id, brand = brand, model = model,
+            categories = categories.split(',').filter { it.isNotBlank() },
+            protocol = IrProtocol.valueOf(protocol), address = address, subAddress = subAddress, bits = bits,
+            commands = ProfileBundle.decodeCommands(commandsJson),
+            source = source, license = license, notes = notes,
+        )
+    }.getOrNull()
+}
+
+fun IrProfile.toEntity(isUser: Boolean) = ProfileEntity(
+    id = id, brand = brand, model = model, categories = categories.joinToString(","),
+    protocol = protocol.name, address = address, subAddress = subAddress, bits = bits,
+    commandsJson = ProfileBundle.encodeCommands(commands),
+    source = source, license = license, notes = notes, isUser = isUser,
 )
 
 @Serializable
@@ -47,10 +69,11 @@ data class RemoteEntity(
     fun verifiedSet(): Set<String> = verified.split(',').filter { it.isNotBlank() }.toSet()
     fun hiddenSet(): Set<String> = hidden.split(',').filter { it.isNotBlank() }.toSet()
     fun overrideMap(): Map<String, String> =
-        try { AppJson.decodeFromString<Map<String, String>>(overrides) } catch (e: Exception) { emptyMap() }
+        runCatching { AppJson.decodeFromString(overridesSerializer, overrides) }.getOrDefault(emptyMap())
 
     companion object {
-        fun encodeOverrides(m: Map<String, String>): String = AppJson.encodeToString(m)
+        private val overridesSerializer = MapSerializer(String.serializer(), String.serializer())
+        fun encodeOverrides(m: Map<String, String>): String = AppJson.encodeToString(overridesSerializer, m)
     }
 }
 
@@ -59,6 +82,11 @@ data class ProfileHit(
     val id: String, val brand: String, val model: String, val categories: String, val protocol: String,
 )
 
+data class BrandCount(val brand: String, val n: Int)
+
+data class CategoriesCount(val categories: String, val n: Int)
+
+@Serializable
 @Entity(tableName = "macros")
 data class MacroEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
@@ -67,6 +95,15 @@ data class MacroEntity(
     /** comma separated command keys, sent in order */
     val steps: String,
     val delayMs: Long = 500,
+)
+
+/** A button that will be sent later, see TimerScheduler. */
+@Entity(tableName = "timers")
+data class TimerEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val remoteId: Long,
+    val command: String,
+    val fireAt: Long,
 )
 
 @Entity(tableName = "scan_history")

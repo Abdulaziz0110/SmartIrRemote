@@ -44,21 +44,16 @@ object Cmd {
 
     fun isDangerous(key: String) = key.uppercase() in DANGEROUS
 
-    private val labels = mapOf(
-        VOLUME_UP to "Vol +", VOLUME_DOWN to "Vol –", MUTE to "Mute",
-        CHANNEL_UP to "Ch +", CHANNEL_DOWN to "Ch –", HOME to "Home", MENU to "Menu",
-        BACK to "Back", OK to "OK", UP to "▲", DOWN to "▼", LEFT to "◀", RIGHT to "▶",
-        SOURCE to "Source", SETTINGS to "Settings", TEMP_UP to "Temp +", TEMP_DOWN to "Temp –",
-        MODE to "Mode", FAN_SPEED to "Fan", SWING to "Swing", SPEED_UP to "Speed +",
-        SPEED_DOWN to "Speed –", BRIGHTNESS_UP to "Bright +", BRIGHTNESS_DOWN to "Bright –",
-        "PLAY_PAUSE" to "Play/Pause", "STOP" to "Stop", "REWIND" to "Rew", "FORWARD" to "Fwd",
-        "PREV_TRACK" to "Prev", "NEXT_TRACK" to "Next",
+    private val acronyms = setOf(
+        "HDMI", "PIP", "USB", "AV", "TV", "DVD", "VGA", "PC", "CC", "LED", "LCD", "DTV", "HD", "CD", "FM", "AM", "AUX", "EPG",
+        "RGB", "DVI", "SD", "VCR", "SAT", "BD", "3D", "2D", "AC", "ID", "VOD", "OK",
     )
 
+    /** Readable English name of a button that has no translation of its own. */
     fun label(key: String): String {
-        labels[key]?.let { return it }
         if (key.startsWith("NUM_")) return key.removePrefix("NUM_")
-        return key.lowercase().replace('_', ' ').replaceFirstChar { it.uppercase() }
+        val words = key.split('_').filter { it.isNotEmpty() }.map { if (it in acronyms) it else it.lowercase() }
+        return words.joinToString(" ").replaceFirstChar { it.uppercase() }
     }
 
     val CHECK_DEFAULT = listOf(VOLUME_UP, VOLUME_DOWN, MUTE, MENU, OK, BACK, UP, DOWN, LEFT, RIGHT)

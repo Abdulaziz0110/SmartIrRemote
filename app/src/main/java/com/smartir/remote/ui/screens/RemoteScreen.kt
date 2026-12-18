@@ -1,261 +1,154 @@
 package com.smartir.remote.ui.screens
 
+import android.content.Context
 import android.content.Intent
 import android.view.KeyEvent
-import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material.icons.automirrored.filled.VolumeUp
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.StarBorder
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.coerceAtMost
 import androidx.compose.ui.unit.dp
+import androidx.core.content.FileProvider
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.smartir.remote.R
+import com.smartir.remote.data.db.TimerEntity
+import com.smartir.remote.domain.AcStates
 import com.smartir.remote.domain.Cmd
 import com.smartir.remote.domain.DeviceCategory
 import com.smartir.remote.ui.HardwareKeys
+import com.smartir.remote.ui.components.AppTopBar
+import com.smartir.remote.ui.components.DirectionPad
+import com.smartir.remote.ui.components.KeepScreenOn
+import com.smartir.remote.ui.components.KeyCtx
+import com.smartir.remote.ui.components.KeyGrid
+import com.smartir.remote.ui.components.KeyRow
+import com.smartir.remote.ui.components.MessageEffect
+import com.smartir.remote.ui.components.Panel
+import com.smartir.remote.ui.components.RenameDialog
+import com.smartir.remote.ui.components.Rocker
+import com.smartir.remote.ui.components.SectionTitle
+import com.smartir.remote.ui.components.formatDuration
+import com.smartir.remote.ui.components.keyLabel
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
 
-private val REPEATABLE = setOf(
-    Cmd.VOLUME_UP, Cmd.VOLUME_DOWN, Cmd.CHANNEL_UP, Cmd.CHANNEL_DOWN, Cmd.UP, Cmd.DOWN, Cmd.LEFT, Cmd.RIGHT,
-    Cmd.TEMP_UP, Cmd.TEMP_DOWN, Cmd.SPEED_UP, Cmd.SPEED_DOWN, Cmd.BRIGHTNESS_UP, Cmd.BRIGHTNESS_DOWN,
-)
+/** Above this size a shared remote travels as a file: intents are limited to about 1 MB. */
+private const val MAX_SHARED_TEXT = 60_000
 
-/** Keys with a fixed place on the TV-style layout (everything else goes to Functions / Other). */
-private val TV_PLACED: Set<String> = setOf(
-    Cmd.POWER, "POWER_ON", "POWER_OFF", Cmd.SOURCE, Cmd.SETTINGS, Cmd.VOLUME_UP, Cmd.VOLUME_DOWN, Cmd.MUTE, "INFO",
-    Cmd.CHANNEL_UP, Cmd.CHANNEL_DOWN, Cmd.UP, Cmd.DOWN, Cmd.LEFT, Cmd.RIGHT, Cmd.OK, Cmd.BACK, Cmd.HOME, Cmd.MENU,
-    "PREV_TRACK", "REWIND", "PLAY_PAUSE", "FORWARD", "NEXT_TRACK", "STOP", "RECORD", "EJECT",
-    "RED", "GREEN", "YELLOW", "BLUE", "LAST", "CH_LIST",
-) + (0..9).map { Cmd.num(it) }
-
-private val TV_FUNCTIONS = listOf(
-    "GUIDE", "SUBTITLE", "TEXT", "FAV", "SLEEP", "ASPECT", "PICTURE", "SOUND",
-    "APPS", "SMART_HUB", "NETFLIX", "YOUTUBE", "TIMER", "TV",
-)
-private val AC_PLACED = setOf(Cmd.POWER, "POWER_ON", "POWER_OFF", Cmd.TEMP_UP, Cmd.TEMP_DOWN, Cmd.MODE, Cmd.FAN_SPEED, Cmd.SWING)
-private val AC_FUNCTIONS = listOf("ECO", "TURBO", "SLEEP", "TIMER", "INFO")
-private val FAN_PLACED = setOf(Cmd.POWER, "POWER_ON", "POWER_OFF", Cmd.SPEED_UP, Cmd.SPEED_DOWN, Cmd.MODE, Cmd.SWING)
-private val FAN_FUNCTIONS = listOf("TIMER", "SLEEP", "ECO", "INFO")
-private val LED_PLACED = setOf(Cmd.POWER, "POWER_ON", "POWER_OFF", Cmd.BRIGHTNESS_UP, Cmd.BRIGHTNESS_DOWN, Cmd.MODE)
-private val LED_FUNCTIONS = listOf("TIMER", "SLEEP")
-
-private class KeyCtx(
-    val available: Set<String>,
-    val hidden: Set<String>,
-    /** buttons the user confirmed with WORKS */
-    val verified: Set<String>,
-    val editing: Boolean,
-    val haptic: Boolean,
-    val onSend: (String) -> Unit,
-    val onEdit: (String) -> Unit,
-) {
-    fun shown(k: String?): Boolean = k != null && k in available && (k !in hidden || editing)
-    fun has(k: String?): Boolean = k != null && k in available
+private suspend fun shareIntent(ctx: Context, json: String): Intent {
+    val send = Intent(Intent.ACTION_SEND)
+    if (json.length <= MAX_SHARED_TEXT) return send.setType("text/plain").putExtra(Intent.EXTRA_TEXT, json)
+    val file = withContext(Dispatchers.IO) {
+        File(ctx.cacheDir, "share").apply { mkdirs() }.resolve("remote.json").also { it.writeText(json) }
+    }
+    val uri = FileProvider.getUriForFile(ctx, ctx.packageName + ".files", file)
+    return send.setType("application/json").putExtra(Intent.EXTRA_STREAM, uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
 }
 
-@Composable
-private fun KeyLabel(k: String) {
-    when (k) {
-        Cmd.UP -> Icon(Icons.Filled.KeyboardArrowUp, "Up", Modifier.size(40.dp))
-        Cmd.DOWN -> Icon(Icons.Filled.KeyboardArrowDown, "Down", Modifier.size(40.dp))
-        Cmd.LEFT -> Icon(Icons.Filled.KeyboardArrowLeft, "Left", Modifier.size(40.dp))
-        Cmd.RIGHT -> Icon(Icons.Filled.KeyboardArrowRight, "Right", Modifier.size(40.dp))
-        Cmd.POWER -> Icon(Icons.Filled.PowerSettingsNew, "Power", Modifier.size(32.dp))
-        else -> {
-            val label = Cmd.label(k)
-            Text(
-                label,
-                style = when {
-                    k.startsWith("NUM_") -> MaterialTheme.typography.headlineSmall
-                    label.length > 8 -> MaterialTheme.typography.labelLarge
-                    else -> MaterialTheme.typography.titleMedium
-                },
-                fontWeight = FontWeight.SemiBold, maxLines = 1, textAlign = TextAlign.Center, overflow = TextOverflow.Ellipsis,
-            )
-        }
-    }
-}
-
-@Composable
-private fun RemoteKey(k: String, c: KeyCtx, modifier: Modifier, height: Dp) {
-    val scope = rememberCoroutineScope()
-    val hf = LocalHapticFeedback.current
-    val isPower = k.startsWith("POWER")
-    val custom = when (k) {
-        "RED" -> Color(0xFFD32F2F); "GREEN" -> Color(0xFF388E3C)
-        "YELLOW" -> Color(0xFFFBC02D); "BLUE" -> Color(0xFF1976D2); else -> null
-    }
-    val base = if (isPower) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.secondaryContainer
-    val content = when {
-        custom == null -> contentColorFor(base)
-        k == "YELLOW" -> Color.Black
-        else -> Color.White
-    }
-    Surface(
-        color = custom ?: base, contentColor = content,
-        shape = RoundedCornerShape(if (height >= 70.dp) 24.dp else 16.dp),
-        modifier = modifier
-            .height(height)
-            .alpha(if (k in c.hidden) 0.35f else 1f)
-            .pointerInput(k, c.editing) {
-                detectTapGestures(onPress = {
-                    if (c.editing) {
-                        tryAwaitRelease(); c.onEdit(k)
-                    } else {
-                        val job = scope.launch {
-                            if (c.haptic) hf.performHapticFeedback(HapticFeedbackType.LongPress)
-                            c.onSend(k)
-                            if (k in REPEATABLE) { // hold to repeat
-                                delay(450)
-                                while (true) { c.onSend(k); delay(170) }
-                            }
-                        }
-                        tryAwaitRelease(); job.cancel()
-                    }
-                })
-            },
-    ) {
-        Box(Modifier.fillMaxSize().padding(horizontal = 6.dp), contentAlignment = Alignment.Center) {
-            KeyLabel(k)
-            if (k in c.verified) {
-                Text("✓", Modifier.align(Alignment.TopEnd).padding(top = 3.dp, end = 3.dp), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
-            }
-        }
-    }
-}
-
-/** A key, or an empty slot of the same size so that every other key stays in its place. */
-@Composable
-private fun KeyOrGap(k: String?, c: KeyCtx, modifier: Modifier, height: Dp) {
-    if (k != null && c.shown(k)) RemoteKey(k, c, modifier, height) else Spacer(modifier.height(height))
-}
-
-@Composable
-private fun KeyRow(c: KeyCtx, height: Dp, vararg keys: String?) {
-    if (keys.none { c.shown(it) }) return
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        keys.forEach { KeyOrGap(it, c, Modifier.weight(1f), height) }
-    }
-}
-
-@Composable
-private fun RowScope.KeyStack(c: KeyCtx, vararg keys: String?) {
-    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        keys.forEach { KeyOrGap(it, c, Modifier.fillMaxWidth(), 64.dp) }
-    }
-}
-
-@Composable
-private fun KeyGrid(c: KeyCtx, keys: List<String>, columns: Int = 3, height: Dp = 56.dp) {
-    keys.filter { c.shown(it) }.chunked(columns).forEach { row ->
-        val padded: List<String?> = row + List<String?>(columns - row.size) { null }
-        KeyRow(c, height, *padded.toTypedArray())
-    }
-}
-
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun RemoteScreen(onBack: () -> Unit, vm: RemoteViewModel = hiltViewModel()) {
     val st by vm.state.collectAsStateWithLifecycle()
     val prefs by vm.prefs.collectAsStateWithLifecycle()
-    val macros by vm.macros.collectAsStateWithLifecycle()
-    val timer by vm.timer.collectAsStateWithLifecycle()
+    val timers by vm.timers.collectAsStateWithLifecycle()
     val running by vm.runningMacro.collectAsStateWithLifecycle()
     val fix by vm.fix.collectAsStateWithLifecycle()
     val snack = remember { SnackbarHostState() }
-    LaunchedEffect(Unit) { vm.messages.collect { snack.showSnackbar(it) } }
-
-    val view = LocalView.current
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
-    DisposableEffect(prefs.keepScreenOn) {
-        view.keepScreenOn = prefs.keepScreenOn
-        onDispose { view.keepScreenOn = false }
-    }
-    DisposableEffect(prefs.volumeKeys, st.available) {
-        if (prefs.volumeKeys && (Cmd.VOLUME_UP in st.available || Cmd.VOLUME_DOWN in st.available)) {
-            HardwareKeys.handler = { code ->
+    MessageEffect(vm.messages, snack)
+    KeepScreenOn(prefs.keepScreenOn)
+    LaunchedEffect(st.gone) { if (st.gone) onBack() }
+
+    val available = st.available
+    DisposableEffect(prefs.volumeKeys, available) {
+        val mine: ((Int, Boolean) -> Unit)? = if (prefs.volumeKeys && (Cmd.VOLUME_UP in available || Cmd.VOLUME_DOWN in available)) {
+            { code, newPress ->
                 val k = if (code == KeyEvent.KEYCODE_VOLUME_UP) Cmd.VOLUME_UP else Cmd.VOLUME_DOWN
-                if (k in st.available) vm.send(k)
-                true
+                if (k in available) vm.send(k, newPress)
             }
-        }
-        onDispose { HardwareKeys.handler = null }
+        } else null
+        HardwareKeys.handler = mine
+        onDispose { if (HardwareKeys.handler === mine) HardwareKeys.handler = null }
     }
 
     var menu by remember { mutableStateOf(false) }
-    var showRename by remember { mutableStateOf(false) }
-    var showMacros by remember { mutableStateOf(false) }
-    var showNewMacro by remember { mutableStateOf(false) }
-    var showTimer by remember { mutableStateOf(false) }
-    var showTips by remember { mutableStateOf(false) }
-
+    var dialog by remember { mutableStateOf<RemoteDialog?>(null) }
     val r = st.remote
-    val hidden = r?.hiddenSet() ?: emptySet()
-    val cat = st.category
-    val c = KeyCtx(st.available, hidden, r?.verifiedSet() ?: emptySet(), st.editing, prefs.haptic, vm::send, vm::startFix)
-    val placed = when (cat) {
-        DeviceCategory.AIR_CONDITIONER -> AC_PLACED
-        DeviceCategory.FAN -> FAN_PLACED
-        DeviceCategory.LED_CONTROLLER -> LED_PLACED
-        else -> TV_PLACED
+    val keys = remember(available, r?.hidden, r?.verified, st.editing, prefs.haptic) {
+        KeyCtx(available, r?.hiddenSet().orEmpty(), r?.verifiedSet().orEmpty(), st.editing, prefs.haptic, vm::send, vm::startFix)
     }
-    val functions = when (cat) {
-        DeviceCategory.AIR_CONDITIONER -> AC_FUNCTIONS
-        DeviceCategory.FAN -> FAN_FUNCTIONS
-        DeviceCategory.LED_CONTROLLER -> LED_FUNCTIONS
-        else -> TV_FUNCTIONS
-    }
-    val extra = st.available.filter { it !in placed && it !in functions }.sorted()
 
     Scaffold(
         topBar = {
-            AppTopBar(r?.name ?: "", onBack) {
+            AppTopBar(r?.name.orEmpty(), onBack, subtitle = r?.let { stringResource(st.category.labelRes) + " · " + it.brand }) {
                 IconButton(onClick = vm::toggleFavorite) {
-                    Icon(if (r?.favorite == true) Icons.Filled.Star else Icons.Filled.StarBorder, null)
+                    Icon(
+                        if (r?.favorite == true) Icons.Filled.Star else Icons.Filled.StarBorder,
+                        stringResource(if (r?.favorite == true) R.string.favorite_remove else R.string.favorite_add),
+                    )
                 }
                 Box {
-                    IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, null) }
+                    IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, stringResource(R.string.more)) }
                     DropdownMenu(menu, { menu = false }) {
                         DropdownMenuItem(
                             text = { Text(stringResource(if (st.editing) R.string.remote_done else R.string.remote_edit)) },
                             onClick = { menu = false; vm.setEditing(!st.editing) },
                         )
-                        DropdownMenuItem(text = { Text(stringResource(R.string.macros)) }, onClick = { menu = false; showMacros = true })
-                        DropdownMenuItem(text = { Text(stringResource(R.string.timer)) }, onClick = { menu = false; showTimer = true })
-                        DropdownMenuItem(text = { Text(stringResource(R.string.remote_rename)) }, onClick = { menu = false; showRename = true })
-                        DropdownMenuItem(text = { Text(stringResource(R.string.tips_title)) }, onClick = { menu = false; showTips = true })
+                        DropdownMenuItem(text = { Text(stringResource(R.string.timer)) }, onClick = { menu = false; dialog = RemoteDialog.TIMER })
+                        DropdownMenuItem(text = { Text(stringResource(R.string.macros)) }, onClick = { menu = false; dialog = RemoteDialog.MACROS })
+                        DropdownMenuItem(text = { Text(stringResource(R.string.remote_rename)) }, onClick = { menu = false; dialog = RemoteDialog.RENAME })
                         DropdownMenuItem(
                             text = { Text(stringResource(R.string.remote_share)) },
                             onClick = {
                                 menu = false
-                                scope.launch {
-                                    val t = vm.exportText() ?: return@launch
-                                    val send = Intent(Intent.ACTION_SEND).apply { type = "text/plain"; putExtra(Intent.EXTRA_TEXT, t) }
-                                    ctx.startActivity(Intent.createChooser(send, null))
-                                }
+                                scope.launch { vm.shareText()?.let { ctx.startActivity(Intent.createChooser(shareIntent(ctx, it), null)) } }
                             },
                         )
+                        DropdownMenuItem(text = { Text(stringResource(R.string.tips_title)) }, onClick = { menu = false; dialog = RemoteDialog.TIPS })
                     }
                 }
             }
@@ -263,207 +156,129 @@ fun RemoteScreen(onBack: () -> Unit, vm: RemoteViewModel = hiltViewModel()) {
         snackbarHost = { SnackbarHost(snack) },
     ) { pad ->
         Column(
-            Modifier.padding(pad).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 12.dp),
+            Modifier.padding(pad).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            if (r != null) StatusChip(r.status)
-            if (st.editing) {
-                Text(stringResource(R.string.edit_hint), style = MaterialTheme.typography.bodySmall)
+            if (st.editing) Panel(color = MaterialTheme.colorScheme.tertiaryContainer) {
+                Text(stringResource(R.string.edit_hint), style = MaterialTheme.typography.bodyMedium)
                 TextButton(onClick = { vm.setEditing(false) }) { Text(stringResource(R.string.remote_done)) }
             }
-            running?.let { name ->
-                AssistChip(onClick = vm::cancelMacro, label = { Text(stringResource(R.string.macro_running, name)) })
-            }
-            timer?.let { t ->
-                var now by remember(t) { mutableLongStateOf(System.currentTimeMillis()) }
-                LaunchedEffect(t) { while (true) { now = System.currentTimeMillis(); delay(1000) } }
-                AssistChip(
-                    onClick = vm::cancelTimer,
-                    label = { Text(stringResource(R.string.timer_left, Cmd.label(t.cmd), fmtTime(maxOf(0L, t.endAtMs - now)))) },
-                )
-            }
+            running?.let { name -> AssistChip(onClick = vm::cancelMacro, label = { Text(stringResource(R.string.macro_running, name)) }) }
+            timers.forEach { t -> TimerChip(t) { vm.cancelTimer(t) } }
 
-            when (cat) {
-                DeviceCategory.AIR_CONDITIONER -> {
-                    KeyRow(c, 64.dp, Cmd.POWER, "POWER_ON", "POWER_OFF")
-                    KeyRow(c, 100.dp, Cmd.TEMP_DOWN, Cmd.TEMP_UP)
-                    KeyRow(c, 64.dp, Cmd.MODE, Cmd.FAN_SPEED, Cmd.SWING)
-                }
-                DeviceCategory.FAN -> {
-                    KeyRow(c, 64.dp, Cmd.POWER, "POWER_ON", "POWER_OFF")
-                    KeyRow(c, 100.dp, Cmd.SPEED_DOWN, Cmd.SPEED_UP)
-                    KeyRow(c, 64.dp, Cmd.MODE, Cmd.SWING, null)
-                }
-                DeviceCategory.LED_CONTROLLER -> {
-                    KeyRow(c, 64.dp, Cmd.POWER, "POWER_ON", "POWER_OFF")
-                    KeyRow(c, 100.dp, Cmd.BRIGHTNESS_DOWN, Cmd.BRIGHTNESS_UP)
-                    KeyRow(c, 64.dp, Cmd.MODE, null, null)
-                }
-                else -> {
-                    KeyRow(c, 60.dp, Cmd.POWER, Cmd.SOURCE, Cmd.SETTINGS)
-                    KeyRow(c, 52.dp, "POWER_ON", "POWER_OFF", null)
-                    if (listOf(Cmd.VOLUME_UP, Cmd.VOLUME_DOWN, Cmd.MUTE, "INFO", Cmd.CHANNEL_UP, Cmd.CHANNEL_DOWN).any { c.shown(it) }) {
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            KeyStack(c, Cmd.VOLUME_UP, Cmd.VOLUME_DOWN)
-                            KeyStack(c, Cmd.MUTE, "INFO")
-                            KeyStack(c, Cmd.CHANNEL_UP, Cmd.CHANNEL_DOWN)
-                        }
+            RemoteLayout(st.category, keys)
+
+            if (st.editing) {
+                val missing = (st.category.checkCommands + listOf(Cmd.POWER, Cmd.SOURCE, Cmd.HOME, Cmd.CHANNEL_UP, Cmd.CHANNEL_DOWN)).distinct().filter { it !in available }
+                if (missing.isNotEmpty()) {
+                    SectionTitle(stringResource(R.string.edit_missing), Modifier.fillMaxWidth())
+                    FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        missing.forEach { k -> AssistChip(onClick = { vm.startFix(k) }, label = { Text("+ " + keyLabel(k)) }) }
                     }
-                    Spacer(Modifier.height(6.dp))
-                    KeyRow(c, 76.dp, null, Cmd.UP, null)
-                    KeyRow(c, 76.dp, Cmd.LEFT, Cmd.OK, Cmd.RIGHT)
-                    KeyRow(c, 76.dp, null, Cmd.DOWN, null)
-                    Spacer(Modifier.height(6.dp))
-                    KeyRow(c, 60.dp, Cmd.BACK, Cmd.HOME, Cmd.MENU)
-                    KeyRow(c, 52.dp, "PREV_TRACK", "REWIND", "PLAY_PAUSE", "FORWARD", "NEXT_TRACK")
-                    KeyRow(c, 52.dp, "STOP", "RECORD", "EJECT")
-                    KeyRow(c, 44.dp, "RED", "GREEN", "YELLOW", "BLUE")
-                    Spacer(Modifier.height(6.dp))
-                    KeyRow(c, 64.dp, Cmd.num(1), Cmd.num(2), Cmd.num(3))
-                    KeyRow(c, 64.dp, Cmd.num(4), Cmd.num(5), Cmd.num(6))
-                    KeyRow(c, 64.dp, Cmd.num(7), Cmd.num(8), Cmd.num(9))
-                    KeyRow(c, 64.dp, "LAST", Cmd.num(0), "CH_LIST")
                 }
-            }
-            if (functions.any { c.shown(it) }) {
-                Text(stringResource(R.string.remote_functions), style = MaterialTheme.typography.titleSmall)
-                KeyGrid(c, functions)
-            }
-            if (extra.any { c.shown(it) }) {
-                Text(stringResource(R.string.remote_other), style = MaterialTheme.typography.titleSmall)
-                KeyGrid(c, extra)
             }
             Spacer(Modifier.height(24.dp))
         }
     }
 
-    fix?.let { f ->
-        val overridden = r?.overrideMap()?.containsKey(f.cmd) == true
-        AlertDialog(
-            onDismissRequest = vm::closeFix,
-            title = { Text(stringResource(R.string.fix_title) + ": " + Cmd.label(f.cmd)) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(
-                        if (f.total < 0) stringResource(R.string.fix_loading) else stringResource(R.string.fix_alternatives, f.total),
-                        style = MaterialTheme.typography.bodyMedium,
-                    )
-                    f.alt?.let { Text(stringResource(R.string.fix_trying, it.displayName, f.index + 1, f.total), style = MaterialTheme.typography.bodySmall) }
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedButton(onClick = { vm.send(f.cmd) }) { Text(stringResource(R.string.fix_send)) }
-                        OutlinedButton(onClick = vm::nextFix, enabled = f.total > 0) { Text(stringResource(R.string.fix_next)) }
-                        Button(onClick = vm::acceptFix, enabled = f.alt != null) { Text(stringResource(R.string.fix_use)) }
-                        if (overridden) OutlinedButton(onClick = { vm.resetKey(f.cmd) }) { Text(stringResource(R.string.fix_reset)) }
-                        OutlinedButton(onClick = { vm.toggleHidden(f.cmd) }) {
-                            Text(stringResource(if (f.cmd in hidden) R.string.fix_show else R.string.fix_hide))
-                        }
-                    }
-                }
-            },
-            confirmButton = { TextButton(onClick = vm::closeFix) { Text(stringResource(R.string.close)) } },
-        )
+    fix?.let { FixDialog(it, st, vm) }
+    when (dialog) {
+        RemoteDialog.RENAME -> RenameDialog(r?.name.orEmpty(), onSave = vm::rename, onDismiss = { dialog = null })
+        RemoteDialog.TIMER -> TimerDialog(available, vm) { dialog = null }
+        RemoteDialog.MACROS -> MacrosDialog(vm, onNew = { dialog = RemoteDialog.NEW_MACRO }) { dialog = null }
+        RemoteDialog.NEW_MACRO -> NewMacroDialog(available, vm) { dialog = null }
+        RemoteDialog.TIPS -> TipsDialog { dialog = null }
+        null -> Unit
     }
+}
 
-    if (showTips) {
-        AlertDialog(
-            onDismissRequest = { showTips = false },
-            title = { Text(stringResource(R.string.tips_title)) },
-            text = { Text(stringResource(R.string.tips_body), Modifier.verticalScroll(rememberScrollState())) },
-            confirmButton = { TextButton(onClick = { showTips = false }) { Text(stringResource(R.string.close)) } },
-        )
+@Composable
+private fun TimerChip(t: TimerEntity, onCancel: () -> Unit) {
+    var now by remember(t.id) { mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(t.id) { while (true) { now = System.currentTimeMillis(); delay(1000) } }
+    AssistChip(onClick = onCancel, label = { Text(stringResource(R.string.timer_left, keyLabel(t.command), formatDuration(maxOf(0L, t.fireAt - now)))) })
+}
+
+private val MEDIA = listOf("PREV_TRACK", "REWIND", "PLAY_PAUSE", "PAUSE", "FORWARD", "NEXT_TRACK", "STOP", "RECORD", "EJECT")
+private val COLORS = listOf("RED", "GREEN", "YELLOW", "BLUE")
+private val FUNCTIONS = listOf(
+    "INFO", "GUIDE", "EXIT", "SUBTITLE", "TEXT", "FAV", "SLEEP", "TIMER", "ASPECT", "PICTURE", "SOUND",
+    "APPS", "SMART_HUB", "NETFLIX", "YOUTUBE", "TV", "ECO", "TURBO",
+)
+private val DIGITS = (0..9).map { Cmd.num(it) }
+
+/** Buttons that have a fixed place in the layout of a category; all others go to the groups below it. */
+private fun placedKeys(cat: DeviceCategory, c: KeyCtx): Set<String> = when (cat) {
+    DeviceCategory.AIR_CONDITIONER, DeviceCategory.HEATER ->
+        CLIMATE_KEYS + (if (c.editing) emptySet() else AcStates.from(c.available)?.keys.orEmpty())
+    DeviceCategory.FAN, DeviceCategory.AIR_CARE ->
+        setOf(Cmd.POWER, "POWER_ON", "POWER_OFF", Cmd.SPEED_DOWN, Cmd.SPEED_UP, Cmd.FAN_SPEED, Cmd.MODE, Cmd.SWING)
+    DeviceCategory.LED_CONTROLLER -> setOf(Cmd.POWER, "POWER_ON", "POWER_OFF", Cmd.BRIGHTNESS_DOWN, Cmd.BRIGHTNESS_UP)
+    else -> SCREEN_KEYS + if (DIGITS.any { c.shown(it) }) DIGITS + listOf("LAST", "CH_LIST") else emptyList()
+}
+
+private val SCREEN_KEYS: Set<String> = setOf(
+    Cmd.POWER, Cmd.SOURCE, Cmd.SETTINGS, "POWER_ON", "POWER_OFF", Cmd.UP, Cmd.DOWN, Cmd.LEFT, Cmd.RIGHT, Cmd.OK, Cmd.VOLUME_UP,
+    Cmd.VOLUME_DOWN, Cmd.CHANNEL_UP, Cmd.CHANNEL_DOWN, Cmd.BACK, Cmd.HOME, Cmd.MENU, Cmd.MUTE,
+) + MEDIA + COLORS
+
+/** The important buttons in fixed spots, all others in groups below. */
+@Composable
+private fun RemoteLayout(cat: DeviceCategory, c: KeyCtx) {
+    when (cat) {
+        DeviceCategory.AIR_CONDITIONER, DeviceCategory.HEATER -> ClimateLayout(c)
+        DeviceCategory.FAN, DeviceCategory.AIR_CARE -> {
+            KeyRow(c, 64.dp, Cmd.POWER, "POWER_ON", "POWER_OFF")
+            KeyRow(c, 92.dp, Cmd.SPEED_DOWN, Cmd.SPEED_UP)
+            KeyRow(c, 64.dp, Cmd.FAN_SPEED, Cmd.MODE, Cmd.SWING)
+        }
+        DeviceCategory.LED_CONTROLLER -> {
+            KeyRow(c, 64.dp, Cmd.POWER, "POWER_ON", "POWER_OFF")
+            KeyRow(c, 76.dp, Cmd.BRIGHTNESS_DOWN, Cmd.BRIGHTNESS_UP)
+        }
+        else -> ScreenLayout(c)
     }
-
-    if (showRename) {
-        var name by remember { mutableStateOf(r?.name ?: "") }
-        AlertDialog(
-            onDismissRequest = { showRename = false },
-            title = { Text(stringResource(R.string.remote_rename)) },
-            text = { OutlinedTextField(name, { name = it }, singleLine = true, label = { Text(stringResource(R.string.remote_name)) }) },
-            confirmButton = { TextButton(onClick = { vm.rename(name); showRename = false }) { Text(stringResource(R.string.save)) } },
-            dismissButton = { TextButton(onClick = { showRename = false }) { Text(stringResource(R.string.cancel)) } },
-        )
+    val placed = remember(cat, c) { placedKeys(cat, c) }
+    val functions = FUNCTIONS.filter { it !in placed && c.shown(it) }
+    if (functions.isNotEmpty()) {
+        SectionTitle(stringResource(R.string.remote_functions), Modifier.fillMaxWidth())
+        KeyGrid(c, functions)
     }
-
-    if (showMacros) {
-        AlertDialog(
-            onDismissRequest = { showMacros = false },
-            title = { Text(stringResource(R.string.macros)) },
-            text = {
-                Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    if (macros.isEmpty()) Text(stringResource(R.string.macro_empty))
-                    macros.forEach { m ->
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Column(Modifier.weight(1f)) {
-                                Text(m.name, style = MaterialTheme.typography.titleSmall)
-                                Text(m.steps.split(',').joinToString(" → ") { Cmd.label(it) }, style = MaterialTheme.typography.bodySmall)
-                            }
-                            IconButton(onClick = { vm.runMacro(m); showMacros = false }) { Icon(Icons.Filled.PlayArrow, null) }
-                            IconButton(onClick = { vm.deleteMacro(m) }) { Icon(Icons.Filled.Delete, null) }
-                        }
-                    }
-                }
-            },
-            confirmButton = { TextButton(onClick = { showMacros = false; showNewMacro = true }) { Text(stringResource(R.string.macro_new)) } },
-            dismissButton = { TextButton(onClick = { showMacros = false }) { Text(stringResource(R.string.cancel)) } },
-        )
+    val rest = c.available.filter { it !in placed && it !in FUNCTIONS && c.shown(it) }
+    if (rest.isNotEmpty()) {
+        SectionTitle(stringResource(R.string.remote_other), Modifier.fillMaxWidth())
+        KeyGrid(c, rest, columns = 3)
     }
+}
 
-    if (showNewMacro) {
-        var name by remember { mutableStateOf("") }
-        val steps = remember { mutableStateListOf<String>() }
-        var delaySec by remember { mutableFloatStateOf(0.5f) }
-        AlertDialog(
-            onDismissRequest = { showNewMacro = false },
-            title = { Text(stringResource(R.string.macro_new)) },
-            text = {
-                Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(name, { name = it }, singleLine = true, label = { Text(stringResource(R.string.macro_name)) })
-                    Text(stringResource(R.string.macro_steps), style = MaterialTheme.typography.titleSmall)
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        st.available.sorted().forEach { k -> AssistChip(onClick = { steps.add(k) }, label = { Text(Cmd.label(k)) }) }
-                    }
-                    if (steps.isNotEmpty()) {
-                        Text(steps.joinToString(" → ") { Cmd.label(it) }, style = MaterialTheme.typography.bodyMedium)
-                        TextButton(onClick = { steps.removeAt(steps.lastIndex) }) { Text(stringResource(R.string.macro_undo)) }
-                    }
-                    Text(stringResource(R.string.macro_delay, delaySec))
-                    Slider(delaySec, { delaySec = Math.round(it * 10) / 10f }, valueRange = 0.3f..3f)
-                }
-            },
-            confirmButton = {
-                TextButton(
-                    enabled = steps.isNotEmpty() && name.isNotBlank(),
-                    onClick = { vm.saveMacro(name, steps.toList(), (delaySec * 1000).toLong()); showNewMacro = false },
-                ) { Text(stringResource(R.string.save)) }
-            },
-            dismissButton = { TextButton(onClick = { showNewMacro = false }) { Text(stringResource(R.string.cancel)) } },
-        )
+/** TVs, receivers, projectors and everything else with volume, channels and arrows. */
+@Composable
+private fun ScreenLayout(c: KeyCtx) {
+    KeyRow(c, 60.dp, Cmd.POWER, Cmd.SOURCE, Cmd.SETTINGS)
+    KeyRow(c, 52.dp, "POWER_ON", "POWER_OFF")
+    val arrows = c.any(Cmd.UP, Cmd.DOWN, Cmd.LEFT, Cmd.RIGHT, Cmd.OK)
+    if (arrows || c.any(Cmd.VOLUME_UP, Cmd.VOLUME_DOWN, Cmd.CHANNEL_UP, Cmd.CHANNEL_DOWN)) {
+        BoxWithConstraints(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
+            val rocker = 60.dp
+            val pad = (maxWidth - rocker * 2 - 20.dp).coerceAtMost(236.dp)
+            Row(
+                Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = if (arrows) Arrangement.SpaceBetween else Arrangement.SpaceEvenly,
+            ) {
+                Rocker(Cmd.VOLUME_UP, Cmd.VOLUME_DOWN, "VOL", Icons.AutoMirrored.Filled.VolumeUp, c, rocker, 184.dp)
+                if (arrows) DirectionPad(c, pad)
+                Rocker(Cmd.CHANNEL_UP, Cmd.CHANNEL_DOWN, "CH", null, c, rocker, 184.dp)
+            }
+        }
     }
-
-    if (showTimer) {
-        val keys = st.available.sorted()
-        var cmd by remember { mutableStateOf(if (Cmd.POWER in st.available) Cmd.POWER else keys.firstOrNull() ?: "") }
-        var minutes by remember { mutableFloatStateOf(30f) }
-        AlertDialog(
-            onDismissRequest = { showTimer = false },
-            title = { Text(stringResource(R.string.timer_title)) },
-            text = {
-                Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(stringResource(R.string.timer_command), style = MaterialTheme.typography.titleSmall)
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        keys.forEach { k -> FilterChip(cmd == k, { cmd = k }, { Text(Cmd.label(k)) }) }
-                    }
-                    Text(stringResource(R.string.timer_minutes, minutes.toInt()))
-                    Slider(minutes, { minutes = Math.round(it).toFloat() }, valueRange = 1f..180f)
-                    Text(stringResource(R.string.timer_note), style = MaterialTheme.typography.bodySmall)
-                }
-            },
-            confirmButton = {
-                TextButton(enabled = cmd.isNotBlank(), onClick = { vm.startTimer(cmd, minutes.toInt()); showTimer = false }) {
-                    Text(stringResource(R.string.timer_start))
-                }
-            },
-            dismissButton = { TextButton(onClick = { showTimer = false }) { Text(stringResource(R.string.cancel)) } },
-        )
+    KeyRow(c, 56.dp, Cmd.BACK, Cmd.HOME, Cmd.MENU, Cmd.MUTE)
+    KeyGrid(c, MEDIA, columns = 5, height = 48.dp)
+    KeyRow(c, 40.dp, *COLORS.toTypedArray())
+    if (DIGITS.any { c.shown(it) }) {
+        Spacer(Modifier.height(4.dp))
+        KeyRow(c, 54.dp, Cmd.num(1), Cmd.num(2), Cmd.num(3))
+        KeyRow(c, 54.dp, Cmd.num(4), Cmd.num(5), Cmd.num(6))
+        KeyRow(c, 54.dp, Cmd.num(7), Cmd.num(8), Cmd.num(9))
+        KeyRow(c, 54.dp, "LAST", Cmd.num(0), "CH_LIST")
     }
 }

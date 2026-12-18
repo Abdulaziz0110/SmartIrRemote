@@ -2,28 +2,31 @@ package com.smartir.remote.data.repo
 
 import android.content.Context
 import com.smartir.remote.data.AppJson
+import com.smartir.remote.data.db.BrandCount
 import com.smartir.remote.data.db.ProfileDao
 import com.smartir.remote.data.db.ProfileEntity
-import com.smartir.remote.data.model.CommandDef
+import com.smartir.remote.data.db.ProfileHit
+import com.smartir.remote.data.db.toEntity
 import com.smartir.remote.data.model.IrProfile
-import com.smartir.remote.data.model.ProfileFile
 import com.smartir.remote.ir.IrEncoder
-import com.smartir.remote.ir.IrProtocol
 import dagger.hilt.android.qualifiers.ApplicationContext
-import com.smartir.remote.data.CompactJson
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
-import java.io.InputStream
-import java.io.Writer
-import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import kotlinx.serialization.encodeToString
+import kotlinx.coroutines.withContext
+import java.io.IOException
+import java.io.InputStream
+import java.io.Writer
 import javax.inject.Inject
 import javax.inject.Singleton
 
-data class ImportResult(val imported: Int, val skipped: Int, val error: String? = null, val note: String? = null)
+/** @param failed true when the file or the connection could not be read at all */
+data class ImportResult(val imported: Int, val skipped: Int, val failed: Boolean = false)
 
 @Singleton
 class ProfileRepository @Inject constructor(
@@ -32,107 +35,129 @@ class ProfileRepository @Inject constructor(
     private val settings: SettingsStore,
 ) {
     private val seedLock = Mutex()
-    /** true while the bundled database is being imported (first launch / after an update) */
-    val seeding = kotlinx.coroutines.flow.MutableStateFlow(false)
+    private val _seeding = MutableStateFlow(false)
+
+    /** true while the bundled database is being copied (first launch or after an update) */
+    val seeding: StateFlow<Boolean> = _seeding.asStateFlow()
     @Volatile private var seeded = false
 
     suspend fun ensureSeeded() {
         if (seeded) return
         seedLock.withLock {
             if (seeded) return
-            val files = (ctx.assets.list("profiles") ?: emptyArray()).filter { it.endsWith(".json") }.sorted()
-            // Signature = file names + sizes: the bundled database is re-imported only when it changes.
-            val sig = "$SEED_VERSION:" + files.joinToString(",") { name ->
-                name + "=" + (try { ctx.assets.open("profiles/$name").use { it.available() } } catch (e: Exception) { 0 })
-            }
-            if (settings.seedSignature() != sig) {
-                seeding.value = true
-                try {
-                    for (name in files) importStream({ ctx.assets.open("profiles/$name") }, isUser = false, ensure = false)
-                    settings.setSeedSignature(sig)
-                } finally {
-                    seeding.value = false
-                }
-            }
+            withContext(Dispatchers.IO) { seed() }
             seeded = true
         }
     }
 
-    suspend fun getAll(): List<IrProfile> { ensureSeeded(); return dao.getAll().map { it.toModel() } }
-    /** Loads only profiles of the given categories (fast even with tens of thousands of profiles). */
-    suspend fun getForCategories(names: Set<String>): List<IrProfile> {
-        ensureSeeded()
-        val entities = LinkedHashMap<String, ProfileEntity>()
-        for (c in names) dao.getByCategoryLike(c).forEach { e ->
-            if (c in e.categories.split(',')) entities[e.id] = e
+    private suspend fun seed() {
+        ctx.assets.open("profiles/" + ProfileBundle.FILE).bufferedReader().use { r ->
+            val header = ProfileBundle.parseHeader(r.readLine().orEmpty()) ?: throw IOException("bundled database is damaged")
+            if (settings.seedSignature() == header.signature) return
+            _seeding.value = true
+            try {
+                dao.deleteUnused(FlipperIrParser.SOURCE)
+                val batch = ArrayList<ProfileEntity>(BATCH)
+                while (true) {
+                    val line = r.readLine() ?: break
+                    val row = ProfileBundle.parseLine(line) ?: continue
+                    batch += ProfileEntity(
+                        id = row.id, brand = row.brand, model = row.model, categories = row.categories, protocol = row.protocol,
+                        address = row.address, subAddress = row.subAddress, bits = row.bits, commandsJson = row.commandsJson,
+                        source = FlipperIrParser.SOURCE, license = FlipperIrParser.LICENSE, notes = "", isUser = false,
+                    )
+                    if (batch.size >= BATCH) { dao.insertAll(batch); batch.clear() }
+                }
+                if (batch.isNotEmpty()) dao.insertAll(batch)
+                settings.setSeedSignature(header.signature)
+            } finally {
+                _seeding.value = false
+            }
         }
-        return kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { entities.values.map { it.toModel() } }
     }
 
-    fun observeCategoryCounts(): kotlinx.coroutines.flow.Flow<Map<String, Int>> =
-        dao.observeCategories().map { list ->
-            val m = HashMap<String, Int>()
-            for (s in list) for (c in s.split(',')) if (c.isNotBlank()) m[c] = (m[c] ?: 0) + 1
-            m as Map<String, Int>
-        }.flowOn(kotlinx.coroutines.Dispatchers.Default)
-
-    suspend fun search(q: String): List<com.smartir.remote.data.db.ProfileHit> {
+    /**
+     * Visits every profile of the categories in small pages, so that memory use does not grow with
+     * the size of the database. [block] runs on a background thread.
+     */
+    suspend fun forEachIn(categories: Set<String>, block: (IrProfile) -> Unit) {
         ensureSeeded()
-        return dao.search(q.replace("%", "").replace("_", ""))
+        withContext(Dispatchers.Default) {
+            val seen = HashSet<String>()
+            for (c in categories) {
+                var after = ""
+                while (true) {
+                    val page = dao.pageOfCategory(c, after, PAGE)
+                    if (page.isEmpty()) break
+                    for (e in page) if (seen.add(e.id)) e.toModel()?.let(block)
+                    after = page[page.size - 1].id
+                }
+            }
+        }
+    }
+
+    fun observeCategoryCounts(): Flow<Map<String, Int>> = dao.observeCategories().map { rows ->
+        val m = HashMap<String, Int>()
+        for (r in rows) for (c in r.categories.split(',')) if (c.isNotBlank()) m[c] = (m[c] ?: 0) + r.n
+        m
+    }
+
+    suspend fun brands(category: String): List<BrandCount> { ensureSeeded(); return dao.brands(category) }
+    suspend fun models(category: String, brand: String): List<ProfileHit> { ensureSeeded(); return dao.models(category, brand) }
+
+    /** Every word must occur in the brand or the model: "samsung ue40". */
+    suspend fun search(q: String): List<ProfileHit> {
+        ensureSeeded()
+        val words = q.replace("%", " ").replace("_", " ").trim().split(Regex("\\s+"))
+        return dao.search(words[0], words.getOrElse(1) { "" }, words.drop(2).joinToString(" "))
     }
 
     fun observeCount() = dao.observeCount()
     fun observeBrandCount() = dao.observeBrandCount()
 
+    /** Buttons that cannot be sent are left out; a remote without any usable button is skipped. */
     suspend fun insertProfiles(list: List<IrProfile>, isUser: Boolean): ImportResult {
-        val valid = list.filter { IrEncoder.validate(it) == null }
+        val valid = list.mapNotNull { IrEncoder.sanitize(it) }
         dao.insertAll(valid.map { it.toEntity(isUser) })
         return ImportResult(valid.size, list.size - valid.size)
     }
 
     suspend fun getById(id: String): IrProfile? { ensureSeeded(); return dao.getById(id)?.toModel() }
 
-    suspend fun importText(text: String, isUser: Boolean = true, ensure: Boolean = true): ImportResult {
-        if (ensure) ensureSeeded()
-        val parsed = try {
-            ProfileJson.parse(text)
-        } catch (e: Exception) {
-            return ImportResult(0, 0, e.message ?: "invalid JSON")
-        }
+    suspend fun importText(text: String, isUser: Boolean = true): ImportResult {
+        ensureSeeded()
+        val parsed = runCatching { ProfileJson.parse(text) }.getOrNull() ?: return ImportResult(0, 0, failed = true)
         val r = insertProfiles(parsed.profiles, isUser)
         return ImportResult(r.imported, r.skipped + parsed.skipped)
     }
 
     /** Streams one-profile-per-line exports (low memory); any other JSON layout is parsed in full. */
-    suspend fun importStream(open: () -> InputStream?, isUser: Boolean = true, ensure: Boolean = true): ImportResult = withContext(Dispatchers.IO) {
-        if (ensure) ensureSeeded()
-        val head = open()?.bufferedReader()?.use { it.readLine() }
-            ?: return@withContext ImportResult(0, 0, "cannot open file")
+    suspend fun importStream(open: () -> InputStream?): ImportResult = withContext(Dispatchers.IO) {
+        ensureSeeded()
+        val failed = ImportResult(0, 0, failed = true)
+        val head = open()?.bufferedReader()?.use { it.readLine() } ?: return@withContext failed
         if (!head.trimEnd().endsWith("\"profiles\":[")) {
-            val text = open()?.bufferedReader()?.use { it.readText() }
-                ?: return@withContext ImportResult(0, 0, "cannot open file")
-            return@withContext importText(text, isUser, ensure = false)
+            val text = open()?.bufferedReader()?.use { it.readText() } ?: return@withContext failed
+            return@withContext importText(text)
         }
         var imported = 0
         var skipped = 0
         val batch = ArrayList<IrProfile>()
         suspend fun flush() {
-            if (batch.isEmpty()) return
-            val r = insertProfiles(batch.toList(), isUser)
+            val r = insertProfiles(batch.toList(), isUser = true)
             imported += r.imported; skipped += r.skipped
             batch.clear()
         }
-        val input = open() ?: return@withContext ImportResult(0, 0, "cannot open file")
+        val input = open() ?: return@withContext failed
         input.bufferedReader().use { r ->
             r.readLine() // header
             while (true) {
-                val line = r.readLine() ?: break
-                val t = line.trim().removeSuffix(",")
+                val t = (r.readLine() ?: break).trim().removeSuffix(",")
                 if (t.startsWith("]")) break
                 if (!t.startsWith("{")) continue
-                val p = runCatching { CompactJson.decodeFromString(IrProfile.serializer(), t) }.getOrNull()
+                val p = runCatching { AppJson.decodeFromString(IrProfile.serializer(), t) }.getOrNull()
                 if (p == null) skipped++ else batch += p
-                if (batch.size >= 300) flush()
+                if (batch.size >= BATCH) flush()
             }
         }
         flush()
@@ -141,47 +166,30 @@ class ProfileRepository @Inject constructor(
 
     /** Writes the WHOLE profile database, one profile per line, page by page. Returns the count. */
     suspend fun exportAll(out: Writer): Int = withContext(Dispatchers.IO) {
+        ensureSeeded()
         out.write("{\"schema\":1,\"source\":\"Smart IR Remote export\",\"license\":\"\",\"profiles\":[\n")
-        var first = true
         var n = 0
-        var offset = 0
+        var after = ""
         while (true) {
-            val page = dao.page(500, offset)
+            val page = dao.page(after, PAGE)
             if (page.isEmpty()) break
             for (e in page) {
-                if (!first) out.write(",\n")
-                first = false
-                out.write(CompactJson.encodeToString(IrProfile.serializer(), e.toModel()))
+                val p = e.toModel() ?: continue
+                if (n > 0) out.write(",\n")
+                out.write(AppJson.encodeToString(IrProfile.serializer(), p))
                 n++
             }
-            offset += page.size
+            after = page[page.size - 1].id
         }
         out.write("\n]}\n")
         out.flush()
         n
     }
 
-    suspend fun exportUserProfiles(): String {
-        val list = dao.getUser().map { it.toModel() }
-        return AppJson.encodeToString(ProfileFile(profiles = list))
+    suspend fun userProfiles(): List<IrProfile> = dao.getUser().mapNotNull { it.toModel() }
+
+    private companion object {
+        const val BATCH = 300
+        const val PAGE = 200
     }
-
-    suspend fun userProfiles(): List<IrProfile> = dao.getUser().map { it.toModel() }
-
-    companion object { const val SEED_VERSION = 1 }
 }
-
-fun IrProfile.toEntity(isUser: Boolean) = ProfileEntity(
-    id = id, brand = brand, model = model, categories = categories.joinToString(","),
-    protocol = protocol.name, address = address, subAddress = subAddress, bits = bits,
-    commandsJson = AppJson.encodeToString(commands),
-    source = source, license = license, notes = notes, isUser = isUser,
-)
-
-fun ProfileEntity.toModel() = IrProfile(
-    id = id, brand = brand, model = model,
-    categories = categories.split(',').filter { it.isNotBlank() },
-    protocol = IrProtocol.valueOf(protocol), address = address, subAddress = subAddress, bits = bits,
-    commands = AppJson.decodeFromString<Map<String, CommandDef>>(commandsJson),
-    source = source, license = license, notes = notes,
-)

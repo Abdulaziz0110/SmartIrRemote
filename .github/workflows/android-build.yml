@@ -1,32 +1,97 @@
 name: Android build
 
+# Works in two ways:
+#  1. the project files are in the repository (branch or merge), or
+#  2. only SmartIrRemote-project.zip is uploaded: it is unpacked here first.
+
 on:
   push:
-    branches: [tuzatish-v1.3]
+    branches: [main, tuzatish-v1.3]
   workflow_dispatch:
 
 permissions:
   contents: write
 
+concurrency:
+  group: android-build-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
-  engine:
+  build:
     runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      SIGNING_PASSWORD: ${{ secrets.SIGNING_PASSWORD }}
     steps:
       - uses: actions/checkout@v5
+
+      - name: Unpack project zip
+        run: |
+          ZIP="$(ls -t *-project.zip 2>/dev/null | head -n 1 || true)"
+          if [ -z "$ZIP" ]; then echo "No project zip, using repository files"; exit 0; fi
+          # remove everything old except git, workflows, signing key and the zip itself
+          find . -mindepth 1 -maxdepth 1 ! -name .git ! -name .github ! -name signing ! -name "*.zip" -exec rm -rf {} +
+          rm -rf "$RUNNER_TEMP/unzipped" && mkdir -p "$RUNNER_TEMP/unzipped"
+          unzip -q "$ZIP" -d "$RUNNER_TEMP/unzipped"
+          ROOT="$(dirname "$(find "$RUNNER_TEMP/unzipped" -maxdepth 3 -name settings.gradle.kts | head -n 1)")"
+          test -f "$ROOT/settings.gradle.kts"
+          rm -rf "$ROOT/.git" "$ROOT/.github" "$ROOT/signing"
+          cp -a "$ROOT/." .
+
+      - name: Signing key
+        run: |
+          if [ -f signing/smartir.jks ]; then echo "Key found"; exit 0; fi
+          mkdir -p signing
+          PW="${SIGNING_PASSWORD:-smartirremote}"
+          keytool -genkeypair -keystore signing/smartir.jks -storetype PKCS12 -alias smartir \
+            -keyalg RSA -keysize 2048 -validity 10950 -storepass "$PW" -keypass "$PW" -dname "CN=Smart IR Remote"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f signing/smartir.jks
+          git commit -q -m "Add signing key [skip ci]" -- signing/smartir.jks
+          git push -q origin "HEAD:${GITHUB_REF_NAME}"
+
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '17'
+
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools'
+
       - uses: gradle/actions/setup-gradle@v5
         with:
           gradle-version: '8.13'
-      - name: Engine tests
-        run: gradle :core:engine:test --console=plain
-      - name: Fetch IR databases
+
+      - name: Code database
         run: |
-          fetch() { git init -q "$1" && git -C "$1" fetch -q --depth 1 "$2" "$3" && git -C "$1" checkout -q FETCH_HEAD; }
-          fetch "$RUNNER_TEMP/flipper" https://github.com/UberGuidoZ/Flipper-IRDB 22ebd49b23e848eee1b55d23ea676a661913da42
-          fetch "$RUNNER_TEMP/irdb" https://github.com/probonopd/irdb a3e34000f952795aa86a7a26fac7d463cc0eeccd
-      - name: Build bundled database
-        run: gradle :tools:bundler:run --console=plain --args="$RUNNER_TEMP/flipper $RUNNER_TEMP/out $RUNNER_TEMP/irdb"
-      - run: ls -l "$RUNNER_TEMP/out" && gzip -9 -k "$RUNNER_TEMP/out/bundle.tsv" && ls -l "$RUNNER_TEMP/out" && cut -c1-300 "$RUNNER_TEMP/out/bundle.tsv" | head -5
+          OUT=app/src/main/assets/profiles
+          if [ -f "$OUT/bundle.tsv" ]; then head -n 1 "$OUT/bundle.tsv"; exit 0; fi
+          git init -q "$RUNNER_TEMP/flipper"
+          git -C "$RUNNER_TEMP/flipper" fetch -q --depth 1 https://github.com/UberGuidoZ/Flipper-IRDB 22ebd49b23e848eee1b55d23ea676a661913da42
+          git -C "$RUNNER_TEMP/flipper" checkout -q FETCH_HEAD
+          gradle -q :tools:bundler:run --args="$RUNNER_TEMP/flipper $PWD/$OUT"
+
+      - name: Build APK
+        run: gradle :app:assembleRelease --stacktrace
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: SmartIrRemote-APK
+          path: app/build/outputs/apk/release/*.apk
+          if-no-files-found: error
+
+      - name: Unit tests and lint
+        run: gradle :core:engine:test :app:testReleaseUnitTest :app:lintRelease --continue
+
+      - name: Upload reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: reports
+          path: |
+            **/build/reports/**
+            **/build/test-results/**
+          if-no-files-found: ignore

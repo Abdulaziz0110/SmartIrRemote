@@ -4,6 +4,7 @@ import com.smartir.remote.data.model.IrProfile
 import com.smartir.remote.data.repo.FlipperIrParser
 import com.smartir.remote.data.repo.IrdbCsvParser
 import com.smartir.remote.data.repo.ProfileBundle
+import com.smartir.remote.data.repo.ProfileJson
 import com.smartir.remote.domain.Categories
 import com.smartir.remote.domain.Cmd
 import com.smartir.remote.ir.IrEncoder
@@ -33,7 +34,8 @@ fun main(args: Array<String>) {
     }
     check(parsed.size > 3000) { "Only ${parsed.size} remotes parsed: wrong folder?" }
 
-    val learned = learnCategories(parsed, parsed.filter { it.second }.map { it.first })
+    val starter = ProfileJson.parse(object {}.javaClass.getResource("/starter_tv.json")?.readText() ?: error("starter_tv.json is missing")).profiles
+    val learned = starter + learnCategories(parsed, parsed.filter { it.second }.map { it.first })
     val unique = dropDuplicates(learned)
     val ids = HashSet<String>()
     val result = unique.filter { it.commands.size >= 2 && ids.add(it.id) }

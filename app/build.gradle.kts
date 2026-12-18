@@ -9,6 +9,12 @@ plugins {
     id("com.google.dagger.hilt.android")
 }
 
+fun env(name: String): String? = System.getenv(name)?.takeIf { it.isNotBlank() }
+
+// Created by the workflow on its first run and kept in the repository: every build gets the same
+// signature, so a new APK installs over the old one.
+val keystore = rootProject.file("signing/smartir.jks")
+
 android {
     namespace = "com.smartir.remote"
     compileSdk = 36
@@ -17,12 +23,25 @@ android {
         applicationId = "com.smartir.remote"
         minSdk = 26
         targetSdk = 36
-        versionCode = 2
-        versionName = "1.2.0"
+        versionCode = 3
+        versionName = "1.3.0"
+    }
+    signingConfigs {
+        create("shared") {
+            if (keystore.exists()) {
+                storeFile = keystore
+                storePassword = env("SIGNING_PASSWORD") ?: "smartirremote"
+                keyAlias = "smartir"
+                keyPassword = env("SIGNING_PASSWORD") ?: "smartirremote"
+            }
+        }
     }
     buildTypes {
         release {
-            isMinifyEnabled = false
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            signingConfig = signingConfigs.getByName(if (keystore.exists()) "shared" else "debug")
         }
     }
     compileOptions {
@@ -31,6 +50,12 @@ android {
     }
     buildFeatures { compose = true }
     testOptions { unitTests.isReturnDefaultValues = true }
+    lint {
+        checkReleaseBuilds = false
+        warningsAsErrors = false
+        textReport = true
+    }
+    packaging { resources.excludes += "/META-INF/{AL2.0,LGPL2.1}" }
 }
 
 kotlin {
@@ -38,9 +63,10 @@ kotlin {
 }
 
 dependencies {
+    implementation(project(":core:engine"))
+
     implementation("androidx.core:core-ktx:1.15.0")
     implementation("androidx.appcompat:appcompat:1.7.0")
-    implementation("com.google.android.material:material:1.12.0")
     implementation("androidx.activity:activity-compose:1.10.1")
 
     implementation(platform("androidx.compose:compose-bom:2025.04.00"))
@@ -63,9 +89,7 @@ dependencies {
     ksp("androidx.room:room-compiler:2.7.1")
 
     implementation("androidx.datastore:datastore-preferences:1.1.4")
-    implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.8.1")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
 
     testImplementation("junit:junit:4.13.2")
-    testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.10.2")
 }

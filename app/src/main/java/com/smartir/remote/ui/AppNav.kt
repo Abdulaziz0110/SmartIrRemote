@@ -8,76 +8,66 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
-import com.smartir.remote.ui.screens.*
+import com.smartir.remote.domain.DeviceCategory
+import com.smartir.remote.ui.screens.BrandsScreen
+import com.smartir.remote.ui.screens.ConfirmScreen
+import com.smartir.remote.ui.screens.CustomRemoteScreen
+import com.smartir.remote.ui.screens.HistoryScreen
+import com.smartir.remote.ui.screens.HomeScreen
+import com.smartir.remote.ui.screens.IrTestScreen
+import com.smartir.remote.ui.screens.ModelsScreen
+import com.smartir.remote.ui.screens.RemoteScreen
+import com.smartir.remote.ui.screens.ScanScreen
+import com.smartir.remote.ui.screens.SearchScreen
+import com.smartir.remote.ui.screens.SettingsScreen
 
 @Composable
 fun AppNav(openRemote: Long = -1L, onOpened: () -> Unit = {}) {
     val nav = rememberNavController()
-    // opened from a launcher shortcut
+    val back: () -> Unit = { nav.popBackStack() }
+    val openSaved: (Long) -> Unit = { id -> nav.navigate("remote/$id") { popUpTo("home") } }
+    val confirm: (String, String) -> Unit = { cat, pid -> nav.navigate("confirm/$cat/${Uri.encode(pid)}") }
+    val scan: (DeviceCategory, String) -> Unit = { cat, brand -> nav.navigate("scan/${cat.name}?brand=${Uri.encode(brand)}") }
+
+    // Opened from a launcher shortcut. popUpTo gives the screen a new view model, so a shortcut for
+    // another remote never shows the one that was open before.
     LaunchedEffect(openRemote) {
         if (openRemote > 0) {
-            nav.navigate("remote/$openRemote") { launchSingleTop = true }
+            openSaved(openRemote)
             onOpened()
         }
     }
     NavHost(nav, startDestination = "home") {
         composable("home") {
             HomeScreen(
-                onRemotes = { nav.navigate("remotes") },
-                onAdd = { nav.navigate("pick/add") },
-                onScan = { nav.navigate("pick/scan") },
-                onManual = { nav.navigate("pick/manual") },
+                onCategory = { nav.navigate("brands/${it.name}") },
+                onRemote = { nav.navigate("remote/$it") },
                 onSearch = { nav.navigate("search") },
                 onCustom = { nav.navigate("custom") },
                 onIrTest = { nav.navigate("irtest") },
                 onSettings = { nav.navigate("settings") },
-                onRemote = { nav.navigate("remote/$it") },
-                onChoose = { cat, scan -> nav.navigate(if (scan) "scan/$cat" else "manual/$cat") },
             )
         }
-        composable("pick/{mode}", listOf(navArgument("mode") { type = NavType.StringType })) { e ->
-            PickScreen(
-                mode = e.arguments?.getString("mode") ?: "add",
-                onBack = { nav.popBackStack() },
-                onChoose = { cat, scan -> nav.navigate(if (scan) "scan/$cat" else "manual/$cat") },
+        composable("brands/{category}") {
+            BrandsScreen(
+                onBack = back,
+                onScanAll = { cat -> scan(cat, "") },
+                onBrand = { cat, brand -> nav.navigate("models/${cat.name}/${Uri.encode(brand)}") },
             )
         }
-        composable("scan/{category}") {
-            ScanScreen(
-                onBack = { nav.popBackStack() },
-                onConfirm = { cat, pid -> nav.navigate("confirm/$cat/${Uri.encode(pid)}") },
-            )
+        composable("models/{category}/{brand}") {
+            ModelsScreen(onBack = back, onScan = scan, onModel = { cat, pid -> confirm(cat.name, pid) })
         }
-        composable("manual/{category}") {
-            ManualScreen(
-                onBack = { nav.popBackStack() },
-                onConfirm = { cat, pid -> nav.navigate("confirm/$cat/${Uri.encode(pid)}") },
-            )
-        }
-        composable("search") {
-            SearchScreen(
-                onBack = { nav.popBackStack() },
-                onPick = { cat, pid -> nav.navigate("confirm/$cat/${Uri.encode(pid)}") },
-            )
-        }
-        composable("custom") {
-            CustomRemoteScreen(
-                onBack = { nav.popBackStack() },
-                onSaved = { id -> nav.navigate("remote/$id") { popUpTo("home") } },
-            )
-        }
-        composable("irtest") { IrTestScreen(onBack = { nav.popBackStack() }) }
-        composable("confirm/{category}/{profileId}") {
-            ConfirmScreen(
-                onBack = { nav.popBackStack() },
-                onSaved = { id -> nav.navigate("remote/$id") { popUpTo("home") } },
-            )
-        }
-        composable("remote/{id}", listOf(navArgument("id") { type = NavType.LongType })) {
-            RemoteScreen(onBack = { nav.popBackStack() })
-        }
-        composable("remotes") { RemotesScreen(onBack = { nav.popBackStack() }, onOpen = { nav.navigate("remote/$it") }) }
-        composable("settings") { SettingsScreen(onBack = { nav.popBackStack() }, onHistory = { nav.navigate("history") }) }
-        composable("history") { HistoryScreen(onBack = { nav.popBackStack() }) }
+        composable(
+            "scan/{category}?brand={brand}",
+            listOf(navArgument("brand") { type = NavType.StringType; defaultValue = "" }),
+        ) { ScanScreen(onBack = back, onConfirm = confirm) }
+        composable("search") { SearchScreen(onBack = back, onPick = confirm) }
+        composable("custom") { CustomRemoteScreen(onBack = back, onSaved = openSaved) }
+        composable("irtest") { IrTestScreen(onBack = back) }
+        composable("confirm/{category}/{profileId}") { ConfirmScreen(onBack = back, onSaved = openSaved) }
+        composable("remote/{id}", listOf(navArgument("id") { type = NavType.LongType })) { RemoteScreen(onBack = back) }
+        composable("settings") { SettingsScreen(onBack = back, onHistory = { nav.navigate("history") }) }
+        composable("history") { HistoryScreen(onBack = back) }
     }
 }

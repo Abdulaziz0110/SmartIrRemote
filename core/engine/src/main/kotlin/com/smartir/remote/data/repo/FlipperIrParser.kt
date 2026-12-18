@@ -41,7 +41,7 @@ object FlipperIrParser {
             // irdb files can be downloaded separately and are read correctly by IrdbCsvParser.
             if (origin == "CSV" || parts.size < 4) return null
             val brand = Brands.canonical(if (parts.size >= 5) parts[3] else parts[2])
-            return Place(brand, model, Categories.forText(model), swapped = origin == "IR_Plus")
+            return Place(brand, Brands.stripFrom(model, brand), Categories.forText(model), swapped = origin == "IR_Plus")
         }
         val brand = when {
             parts.size > 2 -> parts[1]
@@ -50,7 +50,8 @@ object FlipperIrParser {
         }
         val categories = if (parts.size > 1) Categories.forFolder(parts[0]) else null
         val text = if (parts.size > 2) parts[1] + " " + model else model
-        return Place(Brands.canonical(brand), model, categories ?: Categories.forText(text), swapped = false)
+        val name = Brands.canonical(brand)
+        return Place(name, Brands.stripFrom(model, name), categories ?: Categories.forText(text), swapped = false)
     }
 
     /** Protocol, address and command of a parsed signal; null when it is unknown or damaged. */

@@ -163,6 +163,9 @@ class ParsersTest {
         assertEquals("Harman Kardon", Brands.canonical("HARMAN KARDON"))
         assertEquals("NAD", Brands.canonical("NAD"))
         assertEquals("Black and Decker", Brands.canonical("Black_and_Decker"))
+        assertEquals("LE40R87", Brands.stripFrom("Samsung LE40R87", "Samsung"))
+        assertEquals("LGX 5", Brands.stripFrom("LGX 5", "LG"))
+        assertEquals("LG", Brands.stripFrom("LG", "LG"))
     }
 
     // ---------------------------------------------------------------- containers
@@ -182,7 +185,7 @@ class ParsersTest {
     @Test fun bundleLineRoundTrip() {
         val p = parse(
             ir(sig("Power", "NEC", "04 00 00 00", "08 00 00 00"), sig("Mute", "Samsung32", "07 00 00 00", "0F 00 00 00")),
-            "TVs", "LG", "LG\t42.ir",
+            "TVs", "LG", "A\t42.ir",
         )
         val row = ProfileBundle.parseLine(ProfileBundle.line(p))
         assertNotNull(row)
