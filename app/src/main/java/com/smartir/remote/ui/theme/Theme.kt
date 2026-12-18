@@ -24,6 +24,7 @@ private val Light = lightColorScheme(
     surfaceContainerLowest = Color.White, surfaceContainerLow = Color(0xFFFFFFFF),
     surfaceContainer = Color(0xFFEDF1F0), surfaceContainerHigh = Color(0xFFE6EBEA), surfaceContainerHighest = Color(0xFFDFE5E4),
     outline = Color(0xFF6F7978), outlineVariant = Color(0xFFC4CECC),
+    inverseSurface = Color(0xFF2B3231), inverseOnSurface = Color(0xFFECF2F0), inversePrimary = Color(0xFF82D5CD),
 )
 
 private val Dark = darkColorScheme(
@@ -41,6 +42,7 @@ private val Dark = darkColorScheme(
     surfaceContainerLowest = Color(0xFF0A0F0F), surfaceContainerLow = Color(0xFF171E1D),
     surfaceContainer = Color(0xFF1C2322), surfaceContainerHigh = Color(0xFF262D2C), surfaceContainerHighest = Color(0xFF303837),
     outline = Color(0xFF889391), outlineVariant = Color(0xFF3F4948),
+    inverseSurface = Color(0xFFDDE4E2), inverseOnSurface = Color(0xFF2B3231), inversePrimary = Color(0xFF006A65),
 )
 
 private val AppShapes = Shapes(
