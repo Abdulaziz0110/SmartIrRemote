@@ -132,13 +132,13 @@
     <string name="macro_delay">Qadamlar orasi: %1$.1f s</string>
     <string name="macro_empty">Makro bir nechta tugmani ketma-ket yuboradi, masalan avval Yoqish, keyin Manba.</string>
     <string name="macro_undo">Oxirgi qadamni olib tashlash</string>
-    <string name="macro_running">Bajarilmoqda: %1$s. To\'xtatish uchun bosing</string>
+    <string name="macro_running">Bajarilmoqda: %1$s</string>
     <string name="timer">Taymer</string>
     <string name="timer_title">Tugmani keyinroq yuborish</string>
     <string name="timer_command">Tugma</string>
     <string name="timer_minutes">%1$d daqiqadan keyin</string>
     <string name="timer_start">Boshlash</string>
-    <string name="timer_left">%1$s: %2$s qoldi, bekor qilish uchun bosing</string>
+    <string name="timer_left">%1$s: %2$s qoldi</string>
     <string name="timer_note">Ekran o\'chiq bo\'lsa ham ishlaydi. Telefonni qurilmaga qaratib qoldiring.</string>
     <string name="timer_inexact">“Budilnik” ruxsatisiz Android bir necha daqiqa kechikishi mumkin.</string>
     <string name="timer_allow">Aniq vaqtga ruxsat berish</string>

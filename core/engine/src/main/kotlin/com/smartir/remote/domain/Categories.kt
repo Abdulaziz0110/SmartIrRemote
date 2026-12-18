@@ -59,7 +59,7 @@ object Categories {
         Rule("heater|fireplace", listOf(HEATER)),
         Rule("tv ?box|android box|media ?player|streaming|\\broku\\b|apple tv|fire ?tv|media (manager|center|server)", listOf(TV_BOX)),
         Rule("cable|set ?top|\\bstb|satell?ite|\\bsat\\b|\\bdss\\b|\\bdvb|iptv|decoder|\\bdish\\b|freeview|\\btivo\\b|tv tuner|\\bdvr\\b|\\bpvr\\b|digital recorder", listOf(SET_TOP_BOX)),
-        Rule("dvd|blu ?ray|\\bbdp?\\b|\\bvcr\\b|\\bvhs\\b|laser ?disc|\\bld player", listOf(DVD)),
+        Rule("dvd|blu ?ray|\\bbd\\b|\\bbdp|\\bvcr\\b|\\bvhs\\b|laser ?disc|\\bld player", listOf(DVD)),
         Rule("sound ?bar|speaker|receiver|\\bamp\\b|amplifier|hi ?fi|audio|\\bcd\\b|tuner|cassette|\\btape\\b|surround|karaoke|radio|\\bmp3\\b|stereo|jukebox|music|ipod|home theat|subwoofer|mini system|lifestyle", listOf(AUDIO)),
         Rule("\\b(hd|lcd|led|smart)? ?tvs?\\b|\\btv|television|plasma|\\blcd\\b|\\boled\\b|\\bqled\\b|bravia|viera|aquos|monitor", TVS),
         Rule("\\bleds?\\b|light|\\blamp|dimmer", listOf(LED_CONTROLLER)),

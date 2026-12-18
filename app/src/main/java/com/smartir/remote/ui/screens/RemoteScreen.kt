@@ -14,10 +14,12 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.StarBorder
@@ -160,7 +162,10 @@ fun RemoteScreen(onBack: () -> Unit, vm: RemoteViewModel = hiltViewModel()) {
         // stays visible while the buttons scroll
         if (running != null || timers.isNotEmpty()) {
             FlowRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                running?.let { name -> AssistChip(onClick = vm::cancelMacro, label = { Text(stringResource(R.string.macro_running, name)) }) }
+                running?.let { name -> AssistChip(
+                        onClick = vm::cancelMacro, label = { Text(stringResource(R.string.macro_running, name)) },
+                        trailingIcon = { Icon(Icons.Filled.Close, stringResource(R.string.cancel), Modifier.size(18.dp)) },
+                    ) }
                 timers.forEach { t -> TimerChip(t) { vm.cancelTimer(t) } }
             }
         }
@@ -203,7 +208,11 @@ fun RemoteScreen(onBack: () -> Unit, vm: RemoteViewModel = hiltViewModel()) {
 private fun TimerChip(t: TimerEntity, onCancel: () -> Unit) {
     var now by remember(t.id) { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(t.id) { while (true) { now = System.currentTimeMillis(); delay(1000) } }
-    AssistChip(onClick = onCancel, label = { Text(stringResource(R.string.timer_left, keyLabel(t.command), formatDuration(maxOf(0L, t.fireAt - now)))) })
+    AssistChip(
+        onClick = onCancel,
+        label = { Text(stringResource(R.string.timer_left, keyLabel(t.command), formatDuration(maxOf(0L, t.fireAt - now)))) },
+        trailingIcon = { Icon(Icons.Filled.Close, stringResource(R.string.cancel), Modifier.size(18.dp)) },
+    )
 }
 
 private val MEDIA = listOf("PREV_TRACK", "REWIND", "PLAY_PAUSE", "PAUSE", "FORWARD", "NEXT_TRACK", "STOP", "RECORD", "EJECT")

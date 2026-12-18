@@ -54,8 +54,17 @@ private val LABELS: Map<String, Int> = mapOf(
     "FAN" to R.string.key_fan, "CLEAN" to R.string.key_clean, "START_STOP" to R.string.key_start_stop,
 )
 
+private val STATE = Regex("^(COOL|HEAT|DRY|FAN|AUTO)_([0-9]{2}|LO|HI)$")
+
 @Composable
-fun keyLabel(k: String): String = LABELS[k]?.let { stringResource(it) } ?: Cmd.label(k)
+fun keyLabel(k: String): String {
+    LABELS[k]?.let { return stringResource(it) }
+    // air conditioner states such as COOL_23
+    val m = STATE.matchEntire(k) ?: return Cmd.label(k)
+    val mode = LABELS[m.groupValues[1]]?.let { stringResource(it) } ?: Cmd.label(m.groupValues[1])
+    val value = when (m.groupValues[2]) { "LO" -> "min"; "HI" -> "max"; else -> m.groupValues[2] + "°" }
+    return "$mode $value"
+}
 
 /** Buttons that are recognised faster by a symbol than by a word. */
 val KEY_ICONS: Map<String, ImageVector> = mapOf(

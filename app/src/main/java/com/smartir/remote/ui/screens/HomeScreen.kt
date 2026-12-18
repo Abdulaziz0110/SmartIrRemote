@@ -15,6 +15,7 @@ import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -43,9 +44,12 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -149,6 +153,16 @@ fun HomeScreen(
     var deleting by remember { mutableStateOf<RemoteEntity?>(null) }
     MessageEffect(vm.messages, snack)
 
+    // a remote that was just added appears above the current position: show it
+    val grid = rememberLazyGridState()
+    val saved = remotes
+    var known by rememberSaveable { mutableIntStateOf(0) }
+    LaunchedEffect(saved?.size) {
+        val n = saved?.size ?: return@LaunchedEffect
+        if (n > known) grid.scrollToItem(0)
+        known = n
+    }
+
     Scaffold(
         topBar = {
             AppTopBar(stringResource(R.string.app_name), null) {
@@ -159,7 +173,7 @@ fun HomeScreen(
         snackbarHost = { SnackbarHost(snack) },
     ) { pad ->
         LazyVerticalGrid(
-            columns = GridCells.Fixed(6), modifier = Modifier.padding(pad),
+            columns = GridCells.Fixed(6), state = grid, modifier = Modifier.padding(pad),
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp),
             horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
@@ -175,7 +189,6 @@ fun HomeScreen(
                     LinearProgressIndicator(Modifier.fillMaxWidth())
                 }
             }
-            val saved = remotes
             if (!saved.isNullOrEmpty()) {
                 wide("mine") { SectionTitle(stringResource(R.string.home_my_remotes)) }
                 items(saved, key = { "r" + it.id }, span = { GridItemSpan(3) }) { r ->

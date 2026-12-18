@@ -132,13 +132,13 @@
     <string name="macro_delay">Пауза между шагами: %1$.1f с</string>
     <string name="macro_empty">Макрос отправляет несколько кнопок подряд, например Питание, затем Источник.</string>
     <string name="macro_undo">Убрать последний шаг</string>
-    <string name="macro_running">Выполняется: %1$s. Нажмите, чтобы остановить</string>
+    <string name="macro_running">Выполняется: %1$s</string>
     <string name="timer">Таймер</string>
     <string name="timer_title">Отправить кнопку позже</string>
     <string name="timer_command">Кнопка</string>
     <string name="timer_minutes">Через %1$d мин</string>
     <string name="timer_start">Запустить</string>
-    <string name="timer_left">%1$s через %2$s, нажмите для отмены</string>
+    <string name="timer_left">%1$s через %2$s</string>
     <string name="timer_note">Работает и с выключенным экраном. Оставьте телефон направленным на устройство.</string>
     <string name="timer_inexact">Без разрешения на будильники Android может опоздать на несколько минут.</string>
     <string name="timer_allow">Разрешить точное время</string>

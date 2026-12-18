@@ -132,13 +132,13 @@
     <string name="macro_delay">Pause between steps: %1$.1f s</string>
     <string name="macro_empty">A macro sends several buttons one after another, for example Power and then Source.</string>
     <string name="macro_undo">Remove last step</string>
-    <string name="macro_running">Running: %1$s. Tap to stop</string>
+    <string name="macro_running">Running: %1$s</string>
     <string name="timer">Timer</string>
     <string name="timer_title">Send a button later</string>
     <string name="timer_command">Button</string>
     <string name="timer_minutes">In %1$d min</string>
     <string name="timer_start">Start</string>
-    <string name="timer_left">%1$s in %2$s, tap to cancel</string>
+    <string name="timer_left">%1$s in %2$s</string>
     <string name="timer_note">Works with the screen off too. Leave the phone pointing at the device.</string>
     <string name="timer_inexact">Without the alarm permission Android may be several minutes late.</string>
     <string name="timer_allow">Allow exact time</string>
