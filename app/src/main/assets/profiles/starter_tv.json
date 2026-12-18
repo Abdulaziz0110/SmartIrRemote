@@ -1,0 +1,62 @@
+{
+  "schema": 1,
+  "source": "Widely documented public remote codes (LIRC/IRDB-style); small starter set, always verify with the Confirm step",
+  "license": "Factual device codes; extend with CC0 databases such as probonopd/irdb (see README)",
+  "profiles": [
+    {
+      "id": "samsung_tv_samsung32_07",
+      "brand": "Samsung", "model": "TV (Samsung32, addr 0x07)",
+      "categories": ["TV", "SMART_TV"], "protocol": "SAMSUNG", "address": 7,
+      "commands": {
+        "POWER": {"code": 2}, "VOLUME_UP": {"code": 7}, "VOLUME_DOWN": {"code": 11}, "MUTE": {"code": 15},
+        "CHANNEL_UP": {"code": 18}, "CHANNEL_DOWN": {"code": 16}, "SOURCE": {"code": 1},
+        "MENU": {"code": 26}, "HOME": {"code": 121}, "BACK": {"code": 88}, "OK": {"code": 104},
+        "UP": {"code": 96}, "DOWN": {"code": 97}, "LEFT": {"code": 101}, "RIGHT": {"code": 98},
+        "NUM_1": {"code": 4}, "NUM_2": {"code": 5}, "NUM_3": {"code": 6}, "NUM_4": {"code": 8},
+        "NUM_5": {"code": 9}, "NUM_6": {"code": 10}, "NUM_7": {"code": 12}, "NUM_8": {"code": 13},
+        "NUM_9": {"code": 14}, "NUM_0": {"code": 17}
+      }
+    },
+    {
+      "id": "lg_tv_nec_04",
+      "brand": "LG", "model": "TV (NEC, addr 0x04)",
+      "categories": ["TV", "SMART_TV"], "protocol": "NEC", "address": 4,
+      "commands": {
+        "POWER": {"code": 8}, "VOLUME_UP": {"code": 2}, "VOLUME_DOWN": {"code": 3}, "MUTE": {"code": 9},
+        "CHANNEL_UP": {"code": 0}, "CHANNEL_DOWN": {"code": 1}, "SOURCE": {"code": 11},
+        "MENU": {"code": 67}, "HOME": {"code": 124}, "BACK": {"code": 40}, "OK": {"code": 68},
+        "UP": {"code": 64}, "DOWN": {"code": 65}, "LEFT": {"code": 7}, "RIGHT": {"code": 6},
+        "NUM_0": {"code": 16}, "NUM_1": {"code": 17}, "NUM_2": {"code": 18}, "NUM_3": {"code": 19},
+        "NUM_4": {"code": 20}, "NUM_5": {"code": 21}, "NUM_6": {"code": 22}, "NUM_7": {"code": 23},
+        "NUM_8": {"code": 24}, "NUM_9": {"code": 25}
+      }
+    },
+    {
+      "id": "sony_tv_sirc12_01",
+      "brand": "Sony", "model": "TV (SIRC 12-bit, addr 1)",
+      "categories": ["TV", "SMART_TV"], "protocol": "SONY_SIRC", "address": 1, "bits": 12,
+      "commands": {
+        "POWER": {"code": 21}, "VOLUME_UP": {"code": 18}, "VOLUME_DOWN": {"code": 19}, "MUTE": {"code": 20},
+        "CHANNEL_UP": {"code": 16}, "CHANNEL_DOWN": {"code": 17}, "SOURCE": {"code": 37},
+        "UP": {"code": 116}, "DOWN": {"code": 117}, "LEFT": {"code": 52}, "RIGHT": {"code": 51}, "OK": {"code": 101},
+        "NUM_1": {"code": 0}, "NUM_2": {"code": 1}, "NUM_3": {"code": 2}, "NUM_4": {"code": 3},
+        "NUM_5": {"code": 4}, "NUM_6": {"code": 5}, "NUM_7": {"code": 6}, "NUM_8": {"code": 7},
+        "NUM_9": {"code": 8}, "NUM_0": {"code": 9}
+      }
+    },
+    {
+      "id": "philips_tv_rc5_00",
+      "brand": "Philips", "model": "TV (RC5, system 0)",
+      "categories": ["TV", "SMART_TV"], "protocol": "RC5", "address": 0,
+      "commands": {
+        "POWER": {"code": 12}, "VOLUME_UP": {"code": 16}, "VOLUME_DOWN": {"code": 17}, "MUTE": {"code": 13},
+        "CHANNEL_UP": {"code": 32}, "CHANNEL_DOWN": {"code": 33}, "SOURCE": {"code": 56},
+        "MENU": {"code": 82}, "OK": {"code": 87},
+        "UP": {"code": 80}, "DOWN": {"code": 81}, "LEFT": {"code": 85}, "RIGHT": {"code": 86},
+        "NUM_0": {"code": 0}, "NUM_1": {"code": 1}, "NUM_2": {"code": 2}, "NUM_3": {"code": 3},
+        "NUM_4": {"code": 4}, "NUM_5": {"code": 5}, "NUM_6": {"code": 6}, "NUM_7": {"code": 7},
+        "NUM_8": {"code": 8}, "NUM_9": {"code": 9}
+      }
+    }
+  ]
+}

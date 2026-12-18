@@ -1,0 +1,32 @@
+name: Android build
+
+on:
+  push:
+    branches: [tuzatish-v1.3]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  engine:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v5
+        with:
+          gradle-version: '8.13'
+      - name: Engine tests
+        run: gradle :core:engine:test --console=plain
+      - name: Fetch IR databases
+        run: |
+          fetch() { git init -q "$1" && git -C "$1" fetch -q --depth 1 "$2" "$3" && git -C "$1" checkout -q FETCH_HEAD; }
+          fetch "$RUNNER_TEMP/flipper" https://github.com/UberGuidoZ/Flipper-IRDB 22ebd49b23e848eee1b55d23ea676a661913da42
+          fetch "$RUNNER_TEMP/irdb" https://github.com/probonopd/irdb a3e34000f952795aa86a7a26fac7d463cc0eeccd
+      - name: Build bundled database
+        run: gradle :tools:bundler:run --console=plain --args="$RUNNER_TEMP/flipper $RUNNER_TEMP/out $RUNNER_TEMP/irdb"
+      - run: ls -l "$RUNNER_TEMP/out" && gzip -9 -k "$RUNNER_TEMP/out/bundle.tsv" && ls -l "$RUNNER_TEMP/out" && cut -c1-300 "$RUNNER_TEMP/out/bundle.tsv" | head -5
