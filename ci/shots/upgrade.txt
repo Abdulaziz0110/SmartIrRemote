@@ -1,0 +1,6 @@
+old version profiles: 4
+ user_version: 2
+
+visible: ['Welcome', '1. Choose the device type, then its brand.\n2. Turn the device on and point the top edge of the phone at it.\n3. Press START. As soon as the device reacts, press FOUND IT!\n4. The app repeats the last codes slowly so you can pick the right one.\n\nBrand not listed? Choose “Try all codes”.', 'Got it']
+not found on screen: Zaldagi LG
+exit 1

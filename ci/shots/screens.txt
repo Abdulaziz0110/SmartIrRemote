@@ -1,0 +1,7 @@
+SMOKE ok: first launch
+SMOKE ok: scan and found
+SMOKE ok: save and open remote
+SMOKE ok: press and hold keys
+visible: ['Ovoz −', 'OK', 'CH', 'Kanal −', 'Orqaga', 'Bosh sahifa', "To'xtatish", 'Yozish', '1', '0', 'Funksiyalar', "Ma'lumot", 'Dastur', 'Chiqish', 'Subtitr', 'Teletekst', 'Tovush', 'Boshqa tugmalar', 'Trackid', 'Unknown', 'Unknown 2', 'Unknown 3', 'Unknown 4', 'Unknown 5', 'Orqaga', 'Sony RM-ED044', 'Televizor · Sony', "Sevimlilarga qo'shish", 'Yana']
+not found on screen: qoldi
+exit 1
