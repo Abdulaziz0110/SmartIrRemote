@@ -13,7 +13,7 @@ GitHub Actions'da (release APK, R8 bilan) va Android 11 emulyatorida tekshirilga
 | 1.2 zaxira faylini o'qish | Unit test |
 | Brend, model, avto qidiruv, TOPDIM, tasdiqlash, saqlash | Emulyator, signal yuborishga o'xshatilgan uzatkich bilan |
 | Pult ekrani, bosib turish, ovoz tugmalari, tugma kodini almashtirish, ulashish oynasi | Emulyator |
-| Taymer | Emulyator: budilnik ro'yxatga olindi, ilova yopiq turganda tugma yuborildi |
+| Taymer | Emulyator: budilnik ro'yxatga olindi. Ilova fonda turganda taymer buyruq bilan ishga tushirildi va tugma yuborildi (30 daqiqa kutilmagan) |
 | irdb yuklash | Emulyator: 2662 ta pult qo'shildi |
 | Til, mavzu, ekranni aylantirish | Emulyator |
 
