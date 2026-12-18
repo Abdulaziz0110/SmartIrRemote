@@ -1,6 +1,15 @@
 old version profiles: 4
  user_version: 2
 
-visible: ['Welcome', '1. Choose the device type, then its brand.\n2. Turn the device on and point the top edge of the phone at it.\n3. Press START. As soon as the device reacts, press FOUND IT!\n4. The app repeats the last codes slowly so you can pick the right one.\n\nBrand not listed? Choose “Try all codes”.', 'Got it']
-not found on screen: Zaldagi LG
-exit 1
+new version profiles: 5417
+ after 7 s user_version: 3
+
+kept old profiles: old_override,old_used
+
+macros: 1
+ remotes: 1
+
+SMOKE ok: upgrade from 1.2 with a saved remote
+SMOKE ok: open remote saved by 1.2
+SMOKE done
+exit 0
