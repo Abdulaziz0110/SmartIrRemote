@@ -2,7 +2,7 @@ old version profiles: 4
  user_version: 2
 
 new version profiles: 5417
- after 7 s user_version: 3
+ after 6 s user_version: 3
 
 kept old profiles: old_override,old_used
 

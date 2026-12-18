@@ -4,8 +4,14 @@ SMOKE ok: save and open remote
 SMOKE ok: press and hold keys
 SMOKE ok: timer
 SMOKE ok: replace a button
+SMOKE ok: volume keys
+SMOKE ok: share
 SMOKE ok: air conditioner
 SMOKE ok: settings
+irdb rows: 2662
+
+SMOKE ok: irdb download
+SMOKE ok: language switch
 SMOKE ok: rotation
 timer id 1
 alarm registered: True
