@@ -15,9 +15,9 @@ import androidx.compose.material.icons.filled.SettingsInputHdmi
 import androidx.compose.material.icons.filled.SettingsRemote
 import androidx.compose.material.icons.filled.Speaker
 import androidx.compose.material.icons.filled.Theaters
-import androidx.compose.material.icons.filled.Toys
 import androidx.compose.material.icons.filled.Tv
 import androidx.compose.material.icons.filled.Videocam
+import androidx.compose.material.icons.filled.WindPower
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.smartir.remote.R
 
@@ -51,7 +51,7 @@ enum class DeviceCategory(
     AUDIO(R.string.cat_audio, Icons.Filled.Speaker, listOf(Cmd.VOLUME_UP, Cmd.MUTE, Cmd.SOURCE, "PLAY_PAUSE"), 500),
     DVD(R.string.cat_dvd, Icons.Filled.Album, listOf("EJECT", Cmd.MENU, "PLAY_PAUSE", Cmd.OK, Cmd.UP), 1000),
     FAN(
-        R.string.cat_fan, Icons.Filled.Toys, listOf(Cmd.SPEED_UP, Cmd.FAN_SPEED, Cmd.SWING, Cmd.MODE, "POWER_ON", Cmd.POWER), 800,
+        R.string.cat_fan, Icons.Filled.WindPower, listOf(Cmd.SPEED_UP, Cmd.FAN_SPEED, Cmd.SWING, Cmd.MODE, "POWER_ON", Cmd.POWER), 800,
         powerByDefault = true, checkCommands = listOf(Cmd.POWER, Cmd.SPEED_UP, Cmd.SPEED_DOWN, Cmd.FAN_SPEED, Cmd.SWING, Cmd.MODE, "TIMER"),
     ),
     LED_CONTROLLER(
@@ -78,6 +78,9 @@ enum class DeviceCategory(
         buildSet { add(name); if (includeRelated) addAll(related) }
 
     companion object {
+        /** Smart TVs use the same codes as other TVs, so new remotes have one card for both. */
+        val CHOICES: List<DeviceCategory> = entries.filter { it != SMART_TV }
+
         fun of(name: String?): DeviceCategory = entries.firstOrNull { it.name == name } ?: OTHER
     }
 }

@@ -26,7 +26,7 @@
     <string name="welcome_title">Xush kelibsiz</string>
     <string name="welcome_ok">Tushunarli</string>
     <string name="welcome_body">1. Qurilma turini, keyin brendini tanlang.\n2. Qurilmani yoqing va telefonning yuqori chekkasini unga qarating.\n3. START bosing. Qurilma javob berishi bilan TOPDIM! ni bosing.\n4. Ilova oxirgi kodlarni sekin qaytaradi, to\'g\'risini tanlaysiz.\n\nBrend ro\'yxatda yo\'qmi? “Hamma kodni sinash” ni tanlang.</string>
-    <string name="cat_tv">Televizor</string>
+    <string name="cat_tv">Televizor, Smart TV</string>
     <string name="cat_smart_tv">Smart TV</string>
     <string name="cat_display">Interaktiv displey</string>
     <string name="cat_ac">Konditsioner</string>

@@ -179,7 +179,7 @@ fun CustomRemoteScreen(onBack: () -> Unit, onSaved: (Long) -> Unit, vm: CustomRe
                 OutlinedTextField(s.brand, vm::setBrand, singleLine = true, modifier = Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.cr_brand)) })
                 Text(stringResource(R.string.cr_category), style = MaterialTheme.typography.titleSmall)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    DeviceCategory.entries.forEach { c -> FilterChip(s.category == c, { vm.setCategory(c) }, { Text(stringResource(c.labelRes)) }) }
+                    DeviceCategory.CHOICES.forEach { c -> FilterChip(s.category == c, { vm.setCategory(c) }, { Text(stringResource(c.labelRes)) }) }
                 }
             }
             Panel {

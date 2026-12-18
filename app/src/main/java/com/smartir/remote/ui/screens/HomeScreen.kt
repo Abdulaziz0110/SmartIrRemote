@@ -194,7 +194,7 @@ fun HomeScreen(
                     )
                 }
             }
-            items(DeviceCategory.entries, key = { it.name }, span = { GridItemSpan(2) }) { c ->
+            items(DeviceCategory.CHOICES, key = { it.name }, span = { GridItemSpan(2) }) { c ->
                 CategoryTile(c, counts[c.name] ?: 0) { onCategory(c) }
             }
             wide("tools") { SectionTitle(stringResource(R.string.home_tools)) }

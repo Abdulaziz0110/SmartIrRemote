@@ -26,7 +26,7 @@
     <string name="welcome_title">Добро пожаловать</string>
     <string name="welcome_ok">Понятно</string>
     <string name="welcome_body">1. Выберите тип устройства, затем бренд.\n2. Включите устройство и направьте на него верхний край телефона.\n3. Нажмите СТАРТ. Как только устройство отреагирует, нажмите НАШЁЛ!\n4. Приложение медленно повторит последние коды, и вы выберете нужный.\n\nБренда нет в списке? Выберите «Проверить все коды».</string>
-    <string name="cat_tv">Телевизор</string>
+    <string name="cat_tv">Телевизор, Smart TV</string>
     <string name="cat_smart_tv">Smart TV</string>
     <string name="cat_display">Интерактивная панель</string>
     <string name="cat_ac">Кондиционер</string>

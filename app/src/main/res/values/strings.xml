@@ -26,7 +26,7 @@
     <string name="welcome_title">Welcome</string>
     <string name="welcome_ok">Got it</string>
     <string name="welcome_body">1. Choose the device type, then its brand.\n2. Turn the device on and point the top edge of the phone at it.\n3. Press START. As soon as the device reacts, press FOUND IT!\n4. The app repeats the last codes slowly so you can pick the right one.\n\nBrand not listed? Choose “Try all codes”.</string>
-    <string name="cat_tv">TV</string>
+    <string name="cat_tv">TV, Smart TV</string>
     <string name="cat_smart_tv">Smart TV</string>
     <string name="cat_display">Interactive display</string>
     <string name="cat_ac">Air conditioner</string>

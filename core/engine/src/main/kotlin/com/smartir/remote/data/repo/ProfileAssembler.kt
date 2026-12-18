@@ -62,6 +62,12 @@ internal class ProfileAssembler {
     /** Names such as "Up" mean something else on a remote without arrow keys. */
     private fun refine(categories: List<String>) {
         rename("EXIT", "BACK")
+        if ("R" in defs && "G" in defs) { // a lone "B" can also belong to A, B, C, D
+            for ((from, to) in listOf("R" to "RED", "G" to "GREEN", "Y" to "YELLOW", "B" to "BLUE", "W" to "WHITE")) rename(from, to)
+        }
+        for ((from, to) in listOf("POWER" to "POWER", "VOL_PLUS" to "VOLUME_UP", "VOL_MINUS" to "VOLUME_DOWN", "CH_PLUS" to "CHANNEL_UP", "CH_MINUS" to "CHANNEL_DOWN", "MUTE" to "MUTE")) {
+            rename("TV_$from", to)
+        }
         val arrows = "LEFT" in defs || "RIGHT" in defs
         val names = when (categories.firstOrNull()) {
             Categories.AIR_CONDITIONER, Categories.HEATER -> "TEMP"

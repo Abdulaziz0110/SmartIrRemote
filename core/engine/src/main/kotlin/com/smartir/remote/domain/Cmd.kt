@@ -56,5 +56,17 @@ object Cmd {
         return words.joinToString(" ").replaceFirstChar { it.uppercase() }
     }
 
+    /** Buttons that make a remote usable; everything else is an extra. */
+    val CORE: Set<String> = setOf(
+        POWER, VOLUME_UP, VOLUME_DOWN, MUTE, CHANNEL_UP, CHANNEL_DOWN, UP, DOWN, LEFT, RIGHT, OK, BACK, HOME, MENU, SOURCE,
+        TEMP_UP, TEMP_DOWN, MODE, FAN_SPEED, SWING, SPEED_UP, SPEED_DOWN, BRIGHTNESS_UP, BRIGHTNESS_DOWN,
+    ) + (0..9).map { num(it) }
+
+    /** Higher for remotes with more of the important buttons; long lists of extras hardly count. */
+    fun completeness(keys: Set<String>): Int {
+        val core = keys.count { it in CORE }
+        return core * 3 + (keys.size - core).coerceAtMost(15)
+    }
+
     val CHECK_DEFAULT = listOf(VOLUME_UP, VOLUME_DOWN, MUTE, MENU, OK, BACK, UP, DOWN, LEFT, RIGHT)
 }

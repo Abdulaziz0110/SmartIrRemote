@@ -70,7 +70,7 @@ class ScanViewModel @Inject constructor(
     val setup: StateFlow<ScanSetup> = _setup.asStateFlow()
 
     /** Only the test buttons of each profile are kept in memory. */
-    private class Pooled(val profile: IrProfile, val keyCount: Int)
+    private class Pooled(val profile: IrProfile, val completeness: Int)
 
     private var pool: List<Pooled> = emptyList()
     @Volatile private var targets: List<ScanTarget> = emptyList()
@@ -84,7 +84,7 @@ class ScanViewModel @Inject constructor(
             val list = ArrayList<Pooled>()
             profiles.forEachIn(category.scanCategories(true)) { p ->
                 if (brand.isEmpty() || p.brand.equals(brand, ignoreCase = true)) {
-                    list += Pooled(p.copy(commands = p.commands.filterKeys { it in tests }), p.commands.size)
+                    list += Pooled(p.copy(commands = p.commands.filterKeys { it in tests }), Cmd.completeness(p.commands.keys))
                 }
             }
             pool = list
@@ -113,7 +113,7 @@ class ScanViewModel @Inject constructor(
                 }
                 val command = if (s.command in counts) s.command else Cmd.AUTO
                 val planner = ScanPlanner(category.name, cats, category.testCommands, command, allowPower = s.allowPower)
-                for (e in inCats) planner.add(e.profile, e.keyCount)
+                for (e in inCats) planner.add(e.profile, e.completeness)
                 counts to planner.build()
             }
             targets = list

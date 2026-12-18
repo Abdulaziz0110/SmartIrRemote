@@ -164,20 +164,17 @@ fun ModelsScreen(
                 )
             }
             item(key = "title") { SectionTitle(stringResource(R.string.models_pick)) }
-            items(models.orEmpty(), key = { it.id }) { m -> HitCard(m, title = m.model.ifBlank { m.brand }, text = null) { onModel(vm.category, m.id) } }
+            items(models.orEmpty(), key = { it.id }) { m -> HitCard(title = m.model.ifBlank { m.brand }, text = null) { onModel(vm.category, m.id) } }
         }
     }
 }
 
 @Composable
-private fun HitCard(m: ProfileHit, title: String, text: String?, onClick: () -> Unit) {
+private fun HitCard(title: String, text: String?, onClick: () -> Unit) {
     Card(onClick = onClick, modifier = Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
             Text(title, style = MaterialTheme.typography.titleSmall)
-            Text(
-                listOfNotNull(text, m.protocol.replace('_', ' ')).joinToString(" · "),
-                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            if (text != null) Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
@@ -213,7 +210,7 @@ fun SearchScreen(onBack: () -> Unit, onPick: (String, String) -> Unit, vm: Searc
             LazyColumn(contentPadding = ListPadding, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(results.orEmpty(), key = { it.id }) { h ->
                     val cat = categoryOf(h)
-                    HitCard(h, title = "${h.brand} ${h.model}".trim(), text = stringResource(cat.labelRes)) { onPick(cat.name, h.id) }
+                    HitCard(title = "${h.brand} ${h.model}".trim(), text = stringResource(cat.labelRes)) { onPick(cat.name, h.id) }
                 }
             }
         }

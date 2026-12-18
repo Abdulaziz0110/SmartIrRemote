@@ -108,7 +108,7 @@ if mode == "upgrade":
     shell(f"chown -R $(stat -c %u:%g /data/data/{PKG}) /data/data/{PKG}/databases", check=False)
     adb("install", "-r", new)
     adb("logcat", "-b", "all", "-c", check=False)
-    t = time.time(); launch(); wait("Zaldagi LG", 60)
+    t = time.time(); launch(); tap("Got it", 60); wait("Zaldagi LG", 60)
     end = time.time() + 120
     while time.time() < end and "5450" not in (n := sql("select count(*) from profiles")) and int(n or 0) < 5400:
         time.sleep(1)
@@ -118,7 +118,7 @@ if mode == "upgrade":
     assert "old_unused" not in sql("select group_concat(id) from profiles where id like 'old_%'")
     assert "old_override" in sql("select group_concat(id) from profiles where id like 'old_%'")
     alive("upgrade from 1.2 with a saved remote")
-    tap("Got it", 20); shot("up_home")
+    shot("up_home")
     tap("Zaldagi LG"); wait("Volume +"); shot("up_remote"); alive("open remote saved by 1.2")
 else:
     adb("root"); time.sleep(3); adb("wait-for-device")
@@ -126,7 +126,7 @@ else:
     adb("logcat", "-b", "all", "-c", check=False)
     launch(); wait("Xush kelibsiz", 60); shot("01_welcome"); tap("Tushunarli")
     time.sleep(25); shot("02_home"); alive("first launch")
-    tap("Televizor", exact=True); wait("Mashhur"); time.sleep(1); shot("03_brands")
+    tap("Televizor, Smart TV", exact=True); wait("Mashhur"); time.sleep(1); shot("03_brands")
     tap("Samsung", exact=True); wait("Yoki modelni"); shot("04_models")
     tap("Samsung kodlarini"); wait("ta pult uchun"); time.sleep(1); shot("05_scan_setup")
     back(); back()

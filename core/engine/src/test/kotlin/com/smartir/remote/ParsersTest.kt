@@ -94,6 +94,13 @@ class ParsersTest {
         assertEquals(setOf("PLAY_PAUSE", "PAUSE", "BACK"), p.commands.keys)
     }
 
+    @Test fun singleLettersAreColoursOnlyTogether() {
+        fun keys(vararg n: String) =
+            parse(ir(*n.mapIndexed { i, s -> sig(s, "NEC", "04 00 00 00", "0$i 00 00 00") }.toTypedArray()), "TVs", "LG", "a.ir").commands.keys
+        assertEquals(setOf("RED", "GREEN", "BLUE", "YELLOW"), keys("R", "G", "B", "Y"))
+        assertEquals(setOf("A", "B", "C", "D"), keys("A", "B", "C", "D"))
+    }
+
     @Test fun folderDecidesTheDeviceType() {
         assertEquals(listOf("AIR_CONDITIONER"), Categories.forFolder("ACs"))
         assertEquals(listOf("INTERACTIVE_DISPLAY"), Categories.forFolder("Touchscreen_Displays"))
@@ -152,9 +159,12 @@ class ParsersTest {
             "CH+" to "CHANNEL_UP", "Channel -" to "CHANNEL_DOWN", "Arrow Up" to "UP", "Audio Mute" to "MUTE", "Standby" to "POWER",
             "Num5" to "NUM_5", "7" to "NUM_7", "ON/OFF" to "POWER", "Off" to "POWER_OFF", "TEMP-" to "TEMP_DOWN", "TEMP+" to "TEMP_UP",
             "Fan_up" to "SPEED_UP", "Oscillate" to "SWING", "Smart Hub" to "SMART_HUB", "HDMI 2" to "HDMI_2", "Cool_23" to "COOL_23",
+            "2abc" to "NUM_2", "9wxyz" to "NUM_9", "1./" to "NUM_1", "B" to "B", "Unknowns" to "UNKNOWNS",
         )
         for ((raw, key) in want) assertEquals(raw, key, KeyNames.normalize(raw))
         assertNull(KeyNames.normalize("***"))
+        assertNull(KeyNames.normalize("Unknown"))
+        assertNull(KeyNames.normalize("Unknown 12"))
     }
 
     @Test fun brandSpelling() {

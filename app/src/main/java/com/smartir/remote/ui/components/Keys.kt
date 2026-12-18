@@ -144,7 +144,7 @@ fun RemoteKey(
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             content()
             if (k in c.verified) {
-                Icon(Icons.Filled.Check, null, Modifier.align(Alignment.TopEnd).padding(5.dp).size(12.dp), tint = contentColor.copy(alpha = 0.6f))
+                Icon(Icons.Filled.Check, null, Modifier.align(Alignment.TopCenter).padding(3.dp).size(11.dp), tint = contentColor.copy(alpha = 0.6f))
             }
         }
     }
@@ -214,7 +214,17 @@ fun KeyRow(c: KeyCtx, height: Dp, vararg keys: String?) {
     }
 }
 
-/** Only the existing keys, without gaps. */
+/** Existing keys share the whole width, so a remote with few buttons has no holes. */
+@Composable
+fun KeyFill(c: KeyCtx, height: Dp, keys: List<String>, max: Int = 5) {
+    keys.filter { c.shown(it) }.chunked(max).forEach { row ->
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            row.forEach { KeyOrGap(it, c, Modifier.weight(1f), height) }
+        }
+    }
+}
+
+/** Only the existing keys in equal columns. */
 @Composable
 fun KeyGrid(c: KeyCtx, keys: List<String>, columns: Int = 4, height: Dp = 52.dp) {
     keys.filter { c.shown(it) }.chunked(columns).forEach { row ->

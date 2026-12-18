@@ -255,7 +255,7 @@ private fun PasteDialog(onImport: (String, DeviceCategory) -> Unit, onDismiss: (
                 OutlinedTextField(text, { text = it }, minLines = 4, maxLines = 7, modifier = Modifier.fillMaxWidth())
                 Text(stringResource(R.string.paste_category), style = MaterialTheme.typography.labelLarge)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    DeviceCategory.entries.forEach { c -> FilterChip(cat == c, { cat = c }, { Text(stringResource(c.labelRes)) }) }
+                    DeviceCategory.CHOICES.forEach { c -> FilterChip(cat == c, { cat = c }, { Text(stringResource(c.labelRes)) }) }
                 }
             }
         },

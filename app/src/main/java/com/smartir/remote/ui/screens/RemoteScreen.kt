@@ -60,6 +60,7 @@ import com.smartir.remote.ui.components.AppTopBar
 import com.smartir.remote.ui.components.DirectionPad
 import com.smartir.remote.ui.components.KeepScreenOn
 import com.smartir.remote.ui.components.KeyCtx
+import com.smartir.remote.ui.components.KeyFill
 import com.smartir.remote.ui.components.KeyGrid
 import com.smartir.remote.ui.components.KeyRow
 import com.smartir.remote.ui.components.MessageEffect
@@ -155,17 +156,22 @@ fun RemoteScreen(onBack: () -> Unit, vm: RemoteViewModel = hiltViewModel()) {
         },
         snackbarHost = { SnackbarHost(snack) },
     ) { pad ->
+        Column(Modifier.padding(pad)) {
+        // stays visible while the buttons scroll
+        if (running != null || timers.isNotEmpty()) {
+            FlowRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                running?.let { name -> AssistChip(onClick = vm::cancelMacro, label = { Text(stringResource(R.string.macro_running, name)) }) }
+                timers.forEach { t -> TimerChip(t) { vm.cancelTimer(t) } }
+            }
+        }
         Column(
-            Modifier.padding(pad).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
+            Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             if (st.editing) Panel(color = MaterialTheme.colorScheme.tertiaryContainer) {
                 Text(stringResource(R.string.edit_hint), style = MaterialTheme.typography.bodyMedium)
                 TextButton(onClick = { vm.setEditing(false) }) { Text(stringResource(R.string.remote_done)) }
             }
-            running?.let { name -> AssistChip(onClick = vm::cancelMacro, label = { Text(stringResource(R.string.macro_running, name)) }) }
-            timers.forEach { t -> TimerChip(t) { vm.cancelTimer(t) } }
-
             RemoteLayout(st.category, keys)
 
             if (st.editing) {
@@ -178,6 +184,7 @@ fun RemoteScreen(onBack: () -> Unit, vm: RemoteViewModel = hiltViewModel()) {
                 }
             }
             Spacer(Modifier.height(24.dp))
+        }
         }
     }
 
@@ -214,7 +221,7 @@ private fun placedKeys(cat: DeviceCategory, c: KeyCtx): Set<String> = when (cat)
     DeviceCategory.FAN, DeviceCategory.AIR_CARE ->
         setOf(Cmd.POWER, "POWER_ON", "POWER_OFF", Cmd.SPEED_DOWN, Cmd.SPEED_UP, Cmd.FAN_SPEED, Cmd.MODE, Cmd.SWING)
     DeviceCategory.LED_CONTROLLER -> setOf(Cmd.POWER, "POWER_ON", "POWER_OFF", Cmd.BRIGHTNESS_DOWN, Cmd.BRIGHTNESS_UP)
-    else -> SCREEN_KEYS + if (DIGITS.any { c.shown(it) }) DIGITS + listOf("LAST", "CH_LIST") else emptyList()
+    else -> SCREEN_KEYS + if (hasDigits(c)) DIGITS + listOf("LAST", "CH_LIST") else emptyList()
 }
 
 private val SCREEN_KEYS: Set<String> = setOf(
@@ -254,9 +261,9 @@ private fun RemoteLayout(cat: DeviceCategory, c: KeyCtx) {
 /** TVs, receivers, projectors and everything else with volume, channels and arrows. */
 @Composable
 private fun ScreenLayout(c: KeyCtx) {
-    KeyRow(c, 60.dp, Cmd.POWER, Cmd.SOURCE, Cmd.SETTINGS)
-    KeyRow(c, 52.dp, "POWER_ON", "POWER_OFF")
-    val arrows = c.any(Cmd.UP, Cmd.DOWN, Cmd.LEFT, Cmd.RIGHT, Cmd.OK)
+    KeyFill(c, 60.dp, listOf(Cmd.POWER, Cmd.SOURCE, Cmd.SETTINGS))
+    KeyFill(c, 52.dp, listOf("POWER_ON", "POWER_OFF"))
+    val arrows = hasArrows(c)
     if (arrows || c.any(Cmd.VOLUME_UP, Cmd.VOLUME_DOWN, Cmd.CHANNEL_UP, Cmd.CHANNEL_DOWN)) {
         BoxWithConstraints(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
             val rocker = 60.dp
@@ -271,10 +278,10 @@ private fun ScreenLayout(c: KeyCtx) {
             }
         }
     }
-    KeyRow(c, 56.dp, Cmd.BACK, Cmd.HOME, Cmd.MENU, Cmd.MUTE)
-    KeyGrid(c, MEDIA, columns = 5, height = 48.dp)
-    KeyRow(c, 40.dp, *COLORS.toTypedArray())
-    if (DIGITS.any { c.shown(it) }) {
+    KeyFill(c, 56.dp, listOf(Cmd.BACK, Cmd.HOME, Cmd.MENU, Cmd.MUTE) + if (arrows) emptyList() else ARROWS)
+    KeyFill(c, 48.dp, MEDIA)
+    KeyFill(c, 40.dp, COLORS)
+    if (hasDigits(c)) {
         Spacer(Modifier.height(4.dp))
         KeyRow(c, 54.dp, Cmd.num(1), Cmd.num(2), Cmd.num(3))
         KeyRow(c, 54.dp, Cmd.num(4), Cmd.num(5), Cmd.num(6))
@@ -282,3 +289,9 @@ private fun ScreenLayout(c: KeyCtx) {
         KeyRow(c, 54.dp, "LAST", Cmd.num(0), "CH_LIST")
     }
 }
+
+private val ARROWS = listOf(Cmd.OK, Cmd.UP, Cmd.DOWN, Cmd.LEFT, Cmd.RIGHT)
+
+/** The round pad and the digit block only make sense when most of their buttons exist. */
+private fun hasArrows(c: KeyCtx) = listOf(Cmd.UP, Cmd.DOWN, Cmd.LEFT, Cmd.RIGHT).count { c.shown(it) } >= 2
+private fun hasDigits(c: KeyCtx) = DIGITS.count { c.shown(it) } >= 5

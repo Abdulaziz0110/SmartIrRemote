@@ -56,6 +56,15 @@ class ScanPlannerTest {
         assertEquals("a1", t[1].profileId)
     }
 
+    @Test fun usableRemoteRepresentsTheSignal() {
+        val extras = (1..30).map { "EXTRA_$it" }.toTypedArray()
+        val l = listOf(
+            prof("many", "Aaa", 5, "VOLUME_UP", *extras),
+            prof("good", "Bbb", 5, "VOLUME_UP", "VOLUME_DOWN", "MUTE", "POWER", "UP", "DOWN", "LEFT", "RIGHT", "OK"),
+        )
+        assertEquals("good", plan(l).single().profileId)
+    }
+
     @Test fun popularBrandComesBeforeUnknownOne() {
         val t = plan(listOf(prof("a", "Aaa", 1, "VOLUME_UP"), prof("s", "Samsung", 2, "VOLUME_UP")))
         assertEquals(listOf("s", "a"), t.map { it.profileId })

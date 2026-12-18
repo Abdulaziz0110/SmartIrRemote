@@ -66,8 +66,8 @@ class ScanPlanner(
     fun commandFor(keys: Set<String>): String? =
         if (command == Cmd.AUTO) testCommands.firstOrNull { it in keys && allowed(it) } else command.takeIf { it in keys }
 
-    /** @param keyCount number of buttons of the complete remote, when [p] carries only some of them */
-    fun add(p: IrProfile, keyCount: Int = p.commands.size) {
+    /** @param completeness see [Cmd.completeness]; given separately when [p] carries only some of its buttons */
+    fun add(p: IrProfile, completeness: Int = Cmd.completeness(p.commands.keys)) {
         if (p.categories.none { it in categories }) return
         if (brandFilter.isNotEmpty() && !p.brand.contains(brandFilter, ignoreCase = true)) return
         val cmd = commandFor(p.commands.keys) ?: return
@@ -78,7 +78,7 @@ class ScanPlanner(
         g.profiles++
         g.brands.add(p.brand)
         if (own in p.categories) g.own = true
-        val score = keyCount + Brands.popularity(p.brand) + if (own in p.categories) 20 else 0
+        val score = completeness + Brands.popularity(p.brand) + if (own in p.categories) 20 else 0
         if (score > g.bestScore || (score == g.bestScore && p.id < g.bestId)) {
             g.bestScore = score
             g.bestId = p.id
